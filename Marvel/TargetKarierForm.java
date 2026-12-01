@@ -12,41 +12,81 @@ public class TargetKarierForm extends JFrame {
     public TargetKarierForm() {
         super("SkillBridge - Target Karier");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setSize(620, 500);
+        setLocationRelativeTo(null);
+        getContentPane().setBackground(Theme.BG);
 
+        Theme.combo(careerBox);
         descArea.setEditable(false);
         descArea.setLineWrap(true);
         descArea.setWrapStyleWord(true);
+        descArea.setBackground(Theme.BLUE_TINT);
+        descArea.setForeground(Theme.INK);
+        descArea.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
-        JPanel top = new JPanel(new GridLayout(0, 1, 6, 6));
-        top.add(new JLabel("Halo, " + Db.userName + "! Pilih target karier:"));
-        top.add(careerBox);
+        // Judul halaman
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+        JLabel tag = Theme.tag("Langkah 1 \u00B7 Mahasiswa");
+        JLabel title = Theme.title("Pilih Target Karier");
+        JLabel sub = Theme.subtitle("Posisi ini menjadi acuan untuk menghitung skill gap kamu.");
+        tag.setAlignmentX(LEFT_ALIGNMENT);
+        title.setAlignmentX(LEFT_ALIGNMENT);
+        sub.setAlignmentX(LEFT_ALIGNMENT);
+        header.add(tag);
+        header.add(Box.createVerticalStrut(4));
+        header.add(title);
+        header.add(Box.createVerticalStrut(2));
+        header.add(sub);
 
-        JButton saveBtn = new JButton("Simpan");
+        // Kartu isi
+        JPanel field = new JPanel(new BorderLayout(0, 6));
+        field.setOpaque(false);
+        field.add(Theme.tag("Posisi karier"), BorderLayout.NORTH);
+        JPanel comboWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        comboWrap.setOpaque(false);
+        comboWrap.add(careerBox);
+        field.add(comboWrap, BorderLayout.CENTER);
+
+        JPanel desc = new JPanel(new BorderLayout(0, 6));
+        desc.setOpaque(false);
+        desc.add(Theme.tag("Deskripsi"), BorderLayout.NORTH);
+        desc.add(Theme.scroll(descArea, Theme.BLUE_TINT), BorderLayout.CENTER);
+
+        JPanel card = Theme.card();
+        card.add(field, BorderLayout.NORTH);
+        card.add(desc, BorderLayout.CENTER);
+
+        // Tombol
+        JButton saveBtn = Theme.primary("Simpan");
         saveBtn.addActionListener(e -> save());
-        JButton nextBtn = new JButton("Lanjut ke Unggah CV");
+        JButton nextBtn = Theme.accent("Lanjut ke Unggah CV  \u2192");
         nextBtn.addActionListener(e -> {
             new CvReviewForm().setVisible(true);
             dispose();
         });
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
         buttons.add(saveBtn);
         buttons.add(nextBtn);
 
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        root.add(top, BorderLayout.NORTH);
-        root.add(new JScrollPane(descArea), BorderLayout.CENTER);
-        root.add(buttons, BorderLayout.SOUTH);
-        setContentPane(root);
+        JPanel body = new JPanel(new BorderLayout(0, 16));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        body.add(header, BorderLayout.NORTH);
+        body.add(card, BorderLayout.CENTER);
+        body.add(buttons, BorderLayout.SOUTH);
+
+        setLayout(new BorderLayout());
+        add(Theme.topBar(Db.userName, 1), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
 
         careerBox.addActionListener(e -> {
             Item it = (Item) careerBox.getSelectedItem();
             descArea.setText(it == null ? "" : descriptions.getOrDefault(it.id(), ""));
         });
-
         loadCareers();
-        pack();
-        setLocationRelativeTo(null);
     }
 
     private void loadCareers() {

@@ -1,4 +1,3 @@
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 
@@ -9,11 +8,13 @@ import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public class CvReviewForm extends JFrame {
     private File cvFile;
-    private final JLabel fileLabel = new JLabel("Belum ada file dipilih");
+    private final JLabel fileLabel = Theme.subtitle("Belum ada file dipilih");
 
     // kolom: id (disembunyikan), Simpan (checkbox), Skill
     private final DefaultTableModel model = new DefaultTableModel(new Object[]{"id", "Simpan", "Skill"}, 0) {
@@ -29,58 +30,110 @@ public class CvReviewForm extends JFrame {
     };
     private final JTable table = new JTable(model);
     private final DefaultListModel<String> ownedModel = new DefaultListModel<>();
+    private final JComboBox<Item> skillBox = new JComboBox<>();
 
     public CvReviewForm() {
         super("SkillBridge - Unggah & Review CV");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(720, 460);
+        setSize(860, 640);
         setLocationRelativeTo(null);
+        getContentPane().setBackground(Theme.BG);
 
+        Theme.table(table);
         table.removeColumn(table.getColumnModel().getColumn(0));
-        table.getColumnModel().getColumn(0).setMaxWidth(70);
+        table.getColumnModel().getColumn(0).setMaxWidth(80);
+        Theme.combo(skillBox);
 
-        // Atas: pilih file
-        JButton pickBtn = new JButton("Pilih CV (PDF)...");
+        // ----- Judul + banner + pilih file -----
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+        JLabel tag = Theme.tag("Langkah 2 \u00B7 Mahasiswa");
+        JLabel title = Theme.title("Unggah & Review CV");
+        JLabel sub = Theme.subtitle("Skill dari CV muncul sebagai kandidat. Kamu yang memutuskan mana yang sah.");
+        JPanel banner = Theme.banner("Hasil ekstraksi belum tersimpan. Centang yang benar, tambahkan yang kurang, lalu konfirmasi.");
+        JButton pickBtn = Theme.primary("Pilih CV (PDF)");
         pickBtn.addActionListener(e -> chooseFile());
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        top.add(pickBtn);
-        top.add(fileLabel);
+        JPanel fileRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        fileRow.setOpaque(false);
+        fileRow.add(pickBtn);
+        fileRow.add(fileLabel);
+        for (JComponent c : new JComponent[]{tag, title, sub, banner, fileRow}) c.setAlignmentX(LEFT_ALIGNMENT);
+        header.add(tag);
+        header.add(Box.createVerticalStrut(4));
+        header.add(title);
+        header.add(Box.createVerticalStrut(2));
+        header.add(sub);
+        header.add(Box.createVerticalStrut(12));
+        header.add(banner);
+        header.add(Box.createVerticalStrut(12));
+        header.add(fileRow);
 
-        // Kiri: hasil ekstraksi
-        JPanel left = new JPanel(new BorderLayout(4, 4));
-        left.setBorder(BorderFactory.createTitledBorder("Hasil ekstraksi (centang yang benar)"));
-        left.add(new JScrollPane(table), BorderLayout.CENTER);
+        // ----- Kartu kiri: hasil ekstraksi + tambah manual -----
+        JButton addBtn = Theme.ghost("Tambah Manual");
+        addBtn.addActionListener(e -> addManual());
+        JPanel manualRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        manualRow.setOpaque(false);
+        manualRow.add(skillBox);
+        manualRow.add(addBtn);
 
-        // Kanan: skill yang sudah terkonfirmasi
-        JPanel right = new JPanel(new BorderLayout(4, 4));
-        right.setBorder(BorderFactory.createTitledBorder("Keahlian terkonfirmasi"));
-        right.add(new JScrollPane(new JList<>(ownedModel)), BorderLayout.CENTER);
+        JPanel left = Theme.card();
+        left.add(Theme.tag("Hasil ekstraksi"), BorderLayout.NORTH);
+        left.add(Theme.scroll(table, Theme.SURFACE), BorderLayout.CENTER);
+        left.add(manualRow, BorderLayout.SOUTH);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
-        split.setResizeWeight(0.6);
+        // ----- Kartu kanan: keahlian terkonfirmasi (kartu aksen) -----
+        JList<String> ownedList = new JList<>(ownedModel);
+        ownedList.setBackground(Theme.PINK_TINT);
+        ownedList.setForeground(Theme.INK);
+        ownedList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                super.getListCellRendererComponent(l, "\u2022  " + v, i, false, false);
+                setBackground(Theme.PINK_TINT);
+                setForeground(Theme.INK);
+                setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+                return this;
+            }
+        });
+        JPanel right = Theme.card(Theme.PINK_TINT);
+        right.add(Theme.tag("Keahlian terkonfirmasi"), BorderLayout.NORTH);
+        right.add(Theme.scroll(ownedList, Theme.PINK_TINT), BorderLayout.CENTER);
 
-        // Bawah: aksi
-        JButton saveBtn = new JButton("Konfirmasi & Simpan");
-        saveBtn.addActionListener(e -> save());
-        JButton backBtn = new JButton("Kembali");
+        JPanel center = new JPanel(new GridLayout(1, 2, 16, 0));
+        center.setOpaque(false);
+        center.add(left);
+        center.add(right);
+
+        // ----- Tombol bawah -----
+        JButton backBtn = Theme.ghost("Kembali");
         backBtn.addActionListener(e -> {
             new TargetKarierForm().setVisible(true);
             dispose();
         });
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottom.add(backBtn);
-        bottom.add(saveBtn);
+        JButton saveBtn = Theme.accent("Konfirmasi & Simpan");
+        saveBtn.addActionListener(e -> save());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(backBtn);
+        buttons.add(saveBtn);
 
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        root.add(top, BorderLayout.NORTH);
-        root.add(split, BorderLayout.CENTER);
-        root.add(bottom, BorderLayout.SOUTH);
-        setContentPane(root);
+        JPanel body = new JPanel(new BorderLayout(0, 16));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        body.add(header, BorderLayout.NORTH);
+        body.add(center, BorderLayout.CENTER);
+        body.add(buttons, BorderLayout.SOUTH);
 
+        setLayout(new BorderLayout());
+        add(Theme.topBar(Db.userName, 2), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
+
+        loadSkillOptions();
         loadOwned();
     }
 
+    // ---------- Pilih & ekstrak ----------
     private void chooseFile() {
         JFileChooser fc = new JFileChooser();
         fc.setFileFilter(new FileNameExtensionFilter("File PDF", "pdf"));
@@ -90,10 +143,9 @@ public class CvReviewForm extends JFrame {
         extract();
     }
 
-    // Ekstrak teks PDF, lalu cocokkan dengan katalog skill
     private void extract() {
         String text;
-        try (PDDocument doc = Loader.loadPDF(cvFile)) {
+        try (PDDocument doc = PDDocument.load(cvFile)) {   // PDFBox 2.x
             text = new PDFTextStripper().getText(doc);
         } catch (IOException ex) {
             error(ex);
@@ -111,7 +163,7 @@ public class CvReviewForm extends JFrame {
              ResultSet rs = st.executeQuery("SELECT id, name FROM skills ORDER BY name")) {
             while (rs.next()) {
                 String name = rs.getString(2);
-                // pencocokan kata utuh: "Java" tidak cocok dengan "JavaScript"
+                // kata utuh: "Java" tidak cocok dengan "JavaScript"
                 Pattern p = Pattern.compile(
                         "(?<![\\p{L}\\p{N}])" + Pattern.quote(name) + "(?![\\p{L}\\p{N}])",
                         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -126,30 +178,53 @@ public class CvReviewForm extends JFrame {
         }
     }
 
-    // Simpan hanya skill yang dicentang user -> status confirmed
+    // ---------- Tambah manual ----------
+    private void loadSkillOptions() {
+        try (Connection c = Db.get(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT id, name FROM skills ORDER BY name")) {
+            while (rs.next()) skillBox.addItem(new Item(rs.getInt(1), rs.getString(2)));
+        } catch (Exception ex) {
+            error(ex);
+        }
+    }
+
+    private void addManual() {
+        Item it = (Item) skillBox.getSelectedItem();
+        if (it == null) return;
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if ((int) model.getValueAt(i, 0) == it.id()) {
+                JOptionPane.showMessageDialog(this, it.label() + " sudah ada di tabel.");
+                return;
+            }
+        }
+        model.addRow(new Object[]{it.id(), true, it.label()});
+    }
+
+    // ---------- Simpan ----------
     private void save() {
-        if (cvFile == null || model.getRowCount() == 0) {
-            JOptionPane.showMessageDialog(this, "Pilih CV dan pastikan ada hasil ekstraksi dulu.");
+        List<Integer> ids = new ArrayList<>();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (Boolean.TRUE.equals(model.getValueAt(i, 1))) ids.add((int) model.getValueAt(i, 0));
+        }
+        if (ids.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Belum ada skill yang dicentang.");
             return;
         }
+
         String upsert = "INSERT INTO user_skills (user_id, skill_id, status) VALUES (?, ?, 'confirmed') "
                 + "ON CONFLICT (user_id, skill_id) DO UPDATE SET status = 'confirmed'";
         String evSql = "INSERT INTO evidence (user_id, type, title, url) VALUES (?, 'CV', ?, ?)";
-        int saved = 0;
         try (Connection c = Db.get()) {
             c.setAutoCommit(false);
             try (PreparedStatement ps = c.prepareStatement(upsert);
                  PreparedStatement ev = c.prepareStatement(evSql)) {
-                for (int i = 0; i < model.getRowCount(); i++) {
-                    if (Boolean.TRUE.equals(model.getValueAt(i, 1))) {
-                        ps.setInt(1, Db.userId);
-                        ps.setInt(2, (int) model.getValueAt(i, 0));
-                        ps.addBatch();
-                        saved++;
-                    }
+                for (int id : ids) {
+                    ps.setInt(1, Db.userId);
+                    ps.setInt(2, id);
+                    ps.addBatch();
                 }
-                if (saved > 0) {
-                    ps.executeBatch();
+                ps.executeBatch();
+                if (cvFile != null) {   // evidence hanya dicatat kalau ada CV
                     ev.setInt(1, Db.userId);
                     ev.setString(2, cvFile.getName());
                     ev.setString(3, cvFile.getAbsolutePath());
@@ -164,9 +239,14 @@ public class CvReviewForm extends JFrame {
             error(ex);
             return;
         }
+
+        boolean withCv = cvFile != null;
+        cvFile = null;
+        fileLabel.setText("Belum ada file dipilih");
         model.setRowCount(0);
         loadOwned();
-        JOptionPane.showMessageDialog(this, saved + " skill dikonfirmasi dan CV tersimpan sebagai evidence.");
+        JOptionPane.showMessageDialog(this, ids.size() + " skill dikonfirmasi"
+                + (withCv ? " dan CV tersimpan sebagai evidence." : "."));
     }
 
     private void loadOwned() {
