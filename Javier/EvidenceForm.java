@@ -94,10 +94,10 @@ public class EvidenceForm extends JFrame {
 
         JButton pickBtn = Theme.ghost("Pilih file...");
         pickBtn.addActionListener(e -> chooseFile());
-        JPanel fileCard = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel fileCard = new JPanel(new BorderLayout(10, 0));   // nama file panjang dipotong "...", tidak hilang
         fileCard.setOpaque(false);
-        fileCard.add(pickBtn);
-        fileCard.add(fileLabel);
+        fileCard.add(pickBtn, BorderLayout.WEST);
+        fileCard.add(fileLabel, BorderLayout.CENTER);
 
         srcHost.setOpaque(false);
         srcHost.add(linkCard, "link");
