@@ -1,11 +1,21 @@
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public class AuthForm extends JFrame {
+    private static final int NAME_MAX = 100;
+    private static final int EMAIL_MAX = 150;
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final CardLayout cards = new CardLayout();
@@ -15,19 +25,26 @@ public class AuthForm extends JFrame {
 
     // Masuk
     private final JTextField loginEmail = new JTextField();
+    private final JLabel loginEmailFeedback = Theme.validationLabel();
     private final JPasswordField loginPass = new JPasswordField();
+    private final JLabel loginPassFeedback = Theme.validationLabel();
 
     // Daftar
     private final JTextField regName = new JTextField();
+    private final JLabel regNameFeedback = Theme.validationLabel();
     private final JTextField regEmail = new JTextField();
+    private final JLabel regEmailFeedback = Theme.validationLabel();
     private final JPasswordField regPass = new JPasswordField();
+    private final JLabel regPassFeedback = Theme.validationLabel();
     private final JPasswordField regConfirm = new JPasswordField();
+    private final JLabel regConfirmFeedback = Theme.validationLabel();
     private final JComboBox<String> roleBox = new JComboBox<>(new String[]{"Mahasiswa", "Mitra HR"});
+    private final Set<JTextComponent> touchedInputs = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public AuthForm() {
         super("SkillBridge - Masuk");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(860, 600);
+        setSize(860, 700);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
         getContentPane().setBackground(Theme.BG);
@@ -36,6 +53,15 @@ public class AuthForm extends JFrame {
             Theme.input(f);
         }
         Theme.combo(roleBox);
+        watchInput(loginEmail, this::updateLoginEmailFeedback);
+        watchInput(loginPass, this::updateLoginPasswordFeedback);
+        watchInput(regName, this::updateNameFeedback);
+        watchInput(regEmail, this::updateEmailFeedback);
+        watchInput(regPass, () -> {
+            updateRegisterPasswordFeedback();
+            updateConfirmFeedback();
+        });
+        watchInput(regConfirm, this::updateConfirmFeedback);
 
         host.setOpaque(false);
         host.add(buildLogin(), "login");
@@ -117,8 +143,8 @@ public class AuthForm extends JFrame {
         card.add(stack(
                 Theme.title("Selamat datang kembali"),
                 Theme.subtitle("Masuk untuk melanjutkan ke dashboard sesuai perananmu."),
-                Theme.field("Email", loginEmail),
-                Theme.field("Password", loginPass),
+                Theme.field("Email", loginEmail, loginEmailFeedback),
+                Theme.field("Password", passwordInput(loginPass), loginPassFeedback),
                 btn), BorderLayout.NORTH);
         return card;
     }
@@ -134,12 +160,37 @@ public class AuthForm extends JFrame {
                 Theme.title("Buat akun baru"),
                 Theme.subtitle("Daftar sebagai mahasiswa atau mitra HR."),
                 Theme.field("Daftar sebagai", roleBox),
-                Theme.field("Nama lengkap", regName),
-                Theme.field("Email", regEmail),
-                Theme.field("Password (min. 6 karakter)", regPass),
-                Theme.field("Ulangi password", regConfirm),
+                Theme.field("Nama lengkap", regName, regNameFeedback),
+                Theme.field("Email", regEmail, regEmailFeedback),
+                Theme.field("Password (min. 6 karakter)", passwordInput(regPass), regPassFeedback),
+                Theme.field("Ulangi password", passwordInput(regConfirm), regConfirmFeedback),
                 btn), BorderLayout.NORTH);
         return card;
+    }
+
+    private JComponent passwordInput(JPasswordField field) {
+        JPanel input = new JPanel(new BorderLayout(8, 0));
+        input.setBackground(Theme.SURFACE);
+        input.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER),
+                BorderFactory.createEmptyBorder(0, 8, 0, 4)));
+        field.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
+        input.add(field, BorderLayout.CENTER);
+
+        char echoChar = field.getEchoChar();
+        JButton toggle = new JButton("Lihat");
+        toggle.setFont(Theme.BOLD);
+        toggle.setForeground(Theme.PRIMARY);
+        toggle.setContentAreaFilled(false);
+        toggle.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        toggle.setFocusable(false);
+        toggle.addActionListener(e -> {
+            boolean showPassword = field.getEchoChar() != 0;
+            field.setEchoChar(showPassword ? (char) 0 : echoChar);
+            toggle.setText(showPassword ? "Sembunyikan" : "Lihat");
+        });
+        input.add(toggle, BorderLayout.EAST);
+        return input;
     }
 
     // Susun komponen vertikal, melebar penuh, dengan jarak antar baris
@@ -167,8 +218,15 @@ public class AuthForm extends JFrame {
     private void doLogin() {
         String email = loginEmail.getText().trim().toLowerCase();
         String pass = new String(loginPass.getPassword());
-        if (email.isEmpty() || pass.isEmpty()) {
-            warn("Email dan password wajib diisi.");
+        touch(loginEmail, loginPass);
+        updateLoginEmailFeedback();
+        updateLoginPasswordFeedback();
+        if (email.isEmpty() || !EMAIL.matcher(email).matches() || email.length() > EMAIL_MAX || pass.isEmpty()) {
+            if (email.isEmpty() || !EMAIL.matcher(email).matches() || email.length() > EMAIL_MAX) {
+                loginEmail.requestFocusInWindow();
+            } else {
+                loginPass.requestFocusInWindow();
+            }
             return;
         }
 
@@ -208,20 +266,15 @@ public class AuthForm extends JFrame {
         String confirm = new String(regConfirm.getPassword());
         String role = roleBox.getSelectedIndex() == 0 ? "student" : "hr";
 
-        if (name.isEmpty()) {
-            warn("Nama wajib diisi.");
-            return;
-        }
-        if (!EMAIL.matcher(email).matches()) {
-            warn("Format email tidak valid.");
-            return;
-        }
-        if (pass.length() < 6) {
-            warn("Password minimal 6 karakter.");
-            return;
-        }
-        if (!pass.equals(confirm)) {
-            warn("Konfirmasi password tidak sama.");
+        touch(regName, regEmail, regPass, regConfirm);
+        updateNameFeedback();
+        updateEmailFeedback();
+        updateRegisterPasswordFeedback();
+        updateConfirmFeedback();
+        if (name.isEmpty() || name.length() > NAME_MAX || email.isEmpty()
+                || !EMAIL.matcher(email).matches() || email.length() > EMAIL_MAX
+                || pass.length() < 6 || confirm.isEmpty() || !pass.equals(confirm)) {
+            focusFirstInvalidRegisterField(name, email, pass, confirm);
             return;
         }
 
@@ -234,7 +287,12 @@ public class AuthForm extends JFrame {
             ps.executeUpdate();
         } catch (SQLException ex) {
             // 23505 = pelanggaran UNIQUE (email sudah dipakai)
-            warn("23505".equals(ex.getSQLState()) ? "Email sudah terdaftar." : ex.getMessage());
+            if ("23505".equals(ex.getSQLState())) {
+                regEmailFeedback.setText("Email sudah terdaftar.");
+                regEmail.requestFocusInWindow();
+            } else {
+                error(ex);
+            }
             return;
         }
 
@@ -245,11 +303,140 @@ public class AuthForm extends JFrame {
         loginEmail.setText(email);
         loginPass.setText("");
         regEmail.setText("");
+        touchedInputs.clear();
+        updateLoginEmailFeedback();
+        updateLoginPasswordFeedback();
+        updateNameFeedback();
+        updateEmailFeedback();
+        updateRegisterPasswordFeedback();
+        updateConfirmFeedback();
         showTab(true);
     }
 
     private void warn(String msg) {
         JOptionPane.showMessageDialog(this, msg, "Perhatian", JOptionPane.WARNING_MESSAGE);
+    }
+
+    private void updateEmailFeedback() {
+        String email = regEmail.getText().trim();
+        String message = "";
+        if (touchedInputs.contains(regEmail)) {
+            if (email.isEmpty()) {
+                message = "Email wajib diisi.";
+            } else if (!EMAIL.matcher(email).matches()) {
+                message = "Format email tidak valid.";
+            } else if (email.length() > EMAIL_MAX) {
+                message = "Email maksimal " + EMAIL_MAX + " karakter.";
+            }
+        }
+        regEmailFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void updateLoginEmailFeedback() {
+        String email = loginEmail.getText().trim();
+        String message = "";
+        if (touchedInputs.contains(loginEmail)) {
+            if (email.isEmpty()) {
+                message = "Email wajib diisi.";
+            } else if (!EMAIL.matcher(email).matches()) {
+                message = "Format email tidak valid.";
+            } else if (email.length() > EMAIL_MAX) {
+                message = "Email maksimal " + EMAIL_MAX + " karakter.";
+            }
+        }
+        loginEmailFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void updateLoginPasswordFeedback() {
+        String message = touchedInputs.contains(loginPass) && loginPass.getPassword().length == 0
+                ? "Password wajib diisi."
+                : "";
+        loginPassFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void updateNameFeedback() {
+        String name = regName.getText().trim();
+        String message = "";
+        if (touchedInputs.contains(regName)) {
+            if (name.isEmpty()) {
+                message = "Nama wajib diisi.";
+            } else if (name.length() > NAME_MAX) {
+                message = "Nama maksimal " + NAME_MAX + " karakter.";
+            }
+        }
+        regNameFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void updateRegisterPasswordFeedback() {
+        String password = new String(regPass.getPassword());
+        String message = "";
+        if (touchedInputs.contains(regPass)) {
+            if (password.isEmpty()) {
+                message = "Password wajib diisi.";
+            } else if (password.length() < 6) {
+                message = "Password minimal 6 karakter.";
+            }
+        }
+        regPassFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void updateConfirmFeedback() {
+        String password = new String(regPass.getPassword());
+        String confirm = new String(regConfirm.getPassword());
+        String message = "";
+        if (touchedInputs.contains(regConfirm)) {
+            if (confirm.isEmpty()) {
+                message = "Konfirmasi password wajib diisi.";
+            } else if (!password.equals(confirm)) {
+                message = "Konfirmasi password tidak sama.";
+            }
+        }
+        regConfirmFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
+    private void watchInput(JTextComponent input, Runnable update) {
+        DocumentListener listener = new DocumentListener() {
+            private void changed() {
+                touchedInputs.add(input);
+                update.run();
+            }
+
+            public void insertUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+                changed();
+            }
+        };
+        input.getDocument().addDocumentListener(listener);
+        input.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                touchedInputs.add(input);
+                update.run();
+            }
+        });
+    }
+
+    private void touch(JTextComponent... inputs) {
+        Collections.addAll(touchedInputs, inputs);
+    }
+
+    private void focusFirstInvalidRegisterField(String name, String email, String password, String confirm) {
+        if (name.isEmpty() || name.length() > NAME_MAX) {
+            regName.requestFocusInWindow();
+        } else if (email.isEmpty() || !EMAIL.matcher(email).matches() || email.length() > EMAIL_MAX) {
+            regEmail.requestFocusInWindow();
+        } else if (password.length() < 6) {
+            regPass.requestFocusInWindow();
+        } else if (confirm.isEmpty() || !password.equals(confirm)) {
+            regConfirm.requestFocusInWindow();
+        }
     }
 
     private void error(Exception ex) {

@@ -70,7 +70,7 @@ public class SkillsForm extends JFrame {
 
         // ----- Tombol bawah -----
         JButton nextBtn = Theme.accent("Tambah Bukti  \u2192");
-        nextBtn.addActionListener(e -> Nav.go(this, 3));
+        nextBtn.addActionListener(e -> Nav.go(this, 6));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(nextBtn);
@@ -83,7 +83,7 @@ public class SkillsForm extends JFrame {
         body.add(buttons, BorderLayout.SOUTH);
 
         setLayout(new BorderLayout());
-        add(Theme.topBar(this, 2), BorderLayout.NORTH);
+        add(Theme.topBar(this, 5), BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
 
         reload();
