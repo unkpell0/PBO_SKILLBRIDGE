@@ -144,7 +144,7 @@ public class EvidenceForm extends JFrame {
 
         // ----- Tombol bawah -----
         JButton backBtn = Theme.ghost("Kembali ke Keahlian");
-        backBtn.addActionListener(e -> Nav.go(this, 2));
+        backBtn.addActionListener(e -> Nav.go(this, 5));
         JButton saveBtn = Theme.accent("Simpan Bukti");
         saveBtn.addActionListener(e -> save());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -160,7 +160,7 @@ public class EvidenceForm extends JFrame {
         body.add(buttons, BorderLayout.SOUTH);
 
         setLayout(new BorderLayout());
-        add(Theme.topBar(this, 3), BorderLayout.NORTH);
+        add(Theme.topBar(this, 6), BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
 
         loadSkills();

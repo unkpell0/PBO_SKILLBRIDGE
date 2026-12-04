@@ -1,22 +1,39 @@
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 
 /** Satu tempat untuk pindah antar form: buka form tujuan, tutup form asal.
- *  Angka = nomor form dari dosen. Peran yang tidak berhak dikembalikan ke halaman masuk. */
+ *
+ *  Form dibuat lewat NAMA class (refleksi), bukan "new XxxForm()". Dengan begitu proyek tetap
+ *  bisa dikompilasi walau sebagian form belum ada (mis. folder tiap anggota). Form yang belum
+ *  ada hanya memunculkan dialog informasi saat menunya diklik.
+ *
+ *  Nomor = nomor form dari dosen:
+ *  1 Masuk/Daftar, 2 Profil, 3 Target Karier, 4 Unggah CV, 5 Keahlian, 6 Bukti,
+ *  7 Master Data (admin), 8 Rekrutmen (HR). 0 = ke halaman masuk. */
 public final class Nav {
     private Nav() {
     }
 
-    // 1 Profil, 2 Keahlian, 3 Bukti (mahasiswa) | 7 Master Data (admin) | 8 Rekrutmen (HR)
+    private static final String[] FORMS = {
+            "AuthForm", "AuthForm", "ProfilForm", "TargetKarierForm", "CvReviewForm",
+            "SkillsForm", "EvidenceForm", "MasterForm", "RecruitmentForm"
+    };
+
     public static void go(JFrame from, int step) {
         if (!allowed(step)) step = 0;
+        String name = step >= 0 && step < FORMS.length ? FORMS[step] : FORMS[0];
         JFrame next;
-        switch (step) {
-            case 1 -> next = new ProfilForm();
-            case 2 -> next = new SkillsForm();
-            case 3 -> next = new EvidenceForm();
-            case 7 -> next = new MasterForm();
-            case 8 -> next = new RecruitmentForm();
-            default -> next = new AuthForm();
+        try {
+            next = (JFrame) Class.forName(name).getDeclaredConstructor().newInstance();
+        } catch (ClassNotFoundException e) {
+            JOptionPane.showMessageDialog(from, "Form " + name + " belum ada di proyek ini (dikerjakan anggota lain).",
+                    "Belum tersedia", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        } catch (ReflectiveOperationException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            JOptionPane.showMessageDialog(from, "Gagal membuka " + name + ": " + cause,
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
         }
         next.setVisible(true);
         from.dispose();
@@ -24,7 +41,7 @@ public final class Nav {
 
     private static boolean allowed(int step) {
         return switch (step) {
-            case 1, 2, 3 -> "student".equals(Auth.role);
+            case 2, 3, 4, 5, 6 -> "student".equals(Auth.role);
             case 7 -> "admin".equals(Auth.role);
             case 8 -> "hr".equals(Auth.role);
             default -> true;
