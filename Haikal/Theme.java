@@ -180,7 +180,7 @@ public final class Theme {
         return p;
     }
 
-    public static JPanel field(String label, JComponent input, JLabel feedback) {
+    public static JPanel field(String label, JComponent input, JComponent feedback) {
         JPanel p = field(label, input);
         p.add(feedback, BorderLayout.SOUTH);
         return p;

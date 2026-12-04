@@ -28,7 +28,7 @@ public class ProfilForm extends JFrame {
     private final JTextField cityField = new JTextField();
     private final JLabel cityFeedback = Theme.validationLabel();
     private final JTextField phoneField = new JTextField();
-    private final JLabel phoneFeedback = Theme.validationLabel();
+    private final JTextArea phoneFeedback = new JTextArea(2, 1);
     private final JTextArea bioArea = new JTextArea(4, 30);
     private final JLabel bioCount = Theme.subtitle("0/" + BIO_MAX);
     private final JLabel bioFeedback = Theme.validationLabel();
@@ -42,6 +42,22 @@ public class ProfilForm extends JFrame {
         getContentPane().setBackground(Theme.BG);
 
         for (JTextField f : new JTextField[]{campusField, majorField, cityField, phoneField}) Theme.input(f);
+        phoneFeedback.setEditable(false);
+        phoneFeedback.setFocusable(false);
+        phoneFeedback.setLineWrap(true);
+        phoneFeedback.setWrapStyleWord(true);
+        phoneFeedback.setOpaque(false);
+        phoneFeedback.setForeground(Theme.ACCENT_DARK);
+        phoneFeedback.setFont(Theme.BASE.deriveFont(11f));
+        phoneFeedback.setBorder(BorderFactory.createEmptyBorder());
+        phoneFeedback.setPreferredSize(new Dimension(1, 30));
+        phoneFeedback.setMinimumSize(new Dimension(0, 30));
+        semesterFeedback.setPreferredSize(new Dimension(1, 30));
+        semesterFeedback.setMinimumSize(new Dimension(0, 30));
+        semesterFeedback.setVerticalAlignment(SwingConstants.TOP);
+        cityFeedback.setPreferredSize(new Dimension(1, 30));
+        cityFeedback.setMinimumSize(new Dimension(0, 30));
+        cityFeedback.setVerticalAlignment(SwingConstants.TOP);
         semesterSpin.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
         semesterSpin.setPreferredSize(new Dimension(80, 32));
         JFormattedTextField semesterText = ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField();
@@ -116,14 +132,26 @@ public class ProfilForm extends JFrame {
         bioPanel.add(Theme.scroll(bioArea, Theme.SURFACE), BorderLayout.CENTER);
         bioPanel.add(bioFeedback, BorderLayout.SOUTH);
 
+        JPanel academicRow = new JPanel(new GridLayout(1, 2, 18, 0));
+        academicRow.setOpaque(false);
+        academicRow.add(Theme.field("Kampus", campusField, campusFeedback));
+        academicRow.add(Theme.field("Program studi", majorField, majorFeedback));
+
+        JPanel semesterInput = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        semesterInput.setOpaque(false);
+        semesterInput.add(semesterSpin);
+
+        JPanel contactRow = new JPanel(new GridLayout(1, 3, 18, 0));
+        contactRow.setOpaque(false);
+        contactRow.add(Theme.field("Semester", semesterInput, semesterFeedback));
+        contactRow.add(Theme.field("Domisili", cityField, cityFeedback));
+        contactRow.add(Theme.field("Kontak (No. HP)", phoneField, phoneFeedback));
+
         JPanel grid = new JPanel(new GridBagLayout());
         grid.setOpaque(false);
-        place(grid, Theme.field("Kampus", campusField, campusFeedback), 0, 0, 3);
-        place(grid, Theme.field("Program studi", majorField, majorFeedback), 3, 0, 3);
-        place(grid, Theme.field("Semester", semesterSpin, semesterFeedback), 0, 1, 1);
-        place(grid, Theme.field("Domisili", cityField, cityFeedback), 1, 1, 2);
-        place(grid, Theme.field("Kontak (No. HP)", phoneField, phoneFeedback), 3, 1, 3);
-        place(grid, bioPanel, 0, 2, 6);
+        addRow(grid, academicRow, 0, 16);
+        addRow(grid, contactRow, 1, 16);
+        addRow(grid, bioPanel, 2, 0);
 
         JPanel card = Theme.card();
         card.add(grid, BorderLayout.NORTH);
@@ -149,14 +177,13 @@ public class ProfilForm extends JFrame {
         load();
     }
 
-    private static void place(JPanel p, JComponent c, int x, int y, int w) {
+    private static void addRow(JPanel p, JComponent c, int y, int bottomGap) {
         GridBagConstraints g = new GridBagConstraints();
-        g.gridx = x;
+        g.gridx = 0;
         g.gridy = y;
-        g.gridwidth = w;
         g.weightx = 1;
         g.fill = GridBagConstraints.HORIZONTAL;
-        g.insets = new Insets(0, x == 0 ? 0 : 12, 12, 0);
+        g.insets = new Insets(0, 0, bottomGap, 0);
         p.add(c, g);
     }
 
@@ -205,9 +232,9 @@ public class ProfilForm extends JFrame {
     private void updatePhoneFeedback() {
         String phone = phoneField.getText().trim();
         String message = touchedInputs.contains(phoneField) && !phone.isEmpty() && !PHONE.matcher(phone).matches()
-                ? "Format nomor HP: 8-20 karakter (angka, spasi, +, -, atau tanda kurung)."
+                ? "Nomor HP: 8-20 karakter (angka, spasi, +, -, atau kurung)."
                 : "";
-        phoneFeedback.setText(message.isEmpty() ? " " : message);
+        phoneFeedback.setText(message);
     }
 
     private void updateSemesterFeedback() {
