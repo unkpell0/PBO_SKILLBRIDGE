@@ -54,10 +54,10 @@ public class CvReviewForm extends JFrame {
         JPanel banner = Theme.banner("Hasil ekstraksi belum tersimpan. Centang yang benar, tambahkan yang kurang, lalu konfirmasi.");
         JButton pickBtn = Theme.primary("Pilih CV (PDF)");
         pickBtn.addActionListener(e -> chooseFile());
-        JPanel fileRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel fileRow = new JPanel(new BorderLayout(10, 0));
         fileRow.setOpaque(false);
-        fileRow.add(pickBtn);
-        fileRow.add(fileLabel);
+        fileRow.add(pickBtn, BorderLayout.WEST);
+        fileRow.add(fileLabel, BorderLayout.CENTER);
         for (JComponent c : new JComponent[]{tag, title, sub, banner, fileRow}) c.setAlignmentX(LEFT_ALIGNMENT);
         header.add(tag);
         header.add(Box.createVerticalStrut(4));
@@ -72,10 +72,12 @@ public class CvReviewForm extends JFrame {
         // ----- Kartu kiri: hasil ekstraksi + tambah manual -----
         JButton addBtn = Theme.ghost("Tambah Manual");
         addBtn.addActionListener(e -> addManual());
-        JPanel manualRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        // BorderLayout, bukan FlowLayout: FlowLayout membungkus tombol ke baris kedua saat kartu sempit,
+        // lalu tombolnya terpotong karena ruang di bawah hanya cukup satu baris.
+        JPanel manualRow = new JPanel(new BorderLayout(8, 0));
         manualRow.setOpaque(false);
-        manualRow.add(skillBox);
-        manualRow.add(addBtn);
+        manualRow.add(skillBox, BorderLayout.CENTER);
+        manualRow.add(addBtn, BorderLayout.EAST);
 
         JPanel left = Theme.card();
         left.add(Theme.tag("Hasil ekstraksi"), BorderLayout.NORTH);
