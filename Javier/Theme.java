@@ -123,8 +123,8 @@ public final class Theme {
             names = new String[]{"Rekrutmen"};
             steps = new int[]{8};
         } else {
-            names = new String[]{"Profil", "Keahlian", "Bukti"};
-            steps = new int[]{1, 2, 3};
+            names = new String[]{"Profil", "Target Karier", "Unggah CV", "Keahlian", "Bukti"};
+            steps = new int[]{2, 3, 4, 5, 6};
         }
         for (int i = 0; i < names.length; i++) {
             final int step = steps[i];
