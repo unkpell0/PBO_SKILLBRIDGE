@@ -6,9 +6,9 @@ import java.sql.SQLException;
 
 public class Db {
     // Ganti sesuai koneksi PostgreSQL kamu
-    static final String URL = "jdbc:postgresql://localhost:5432/skillbridge";
+    static final String URL = "jdbc:postgresql://localhost:5432/pbo_skillbridge";
     static final String USER = "postgres";
-    static final String PASS = "password";
+    static final String PASS = "1234";
 
     // Sesi pengguna (tanpa form login: memakai akun demo)
     public static int userId;
