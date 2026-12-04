@@ -1,11 +1,11 @@
-import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.util.Collections;
 import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.Collections;
 
 /** Satu tempat untuk semua warna dan gaya, supaya form tidak menulis warna sendiri. */
 public final class Theme {
@@ -100,8 +100,8 @@ public final class Theme {
         return s;
     }
 
-    /** Bar gelap di atas: nama aplikasi, langkah aktif, dan nama pengguna. */
-    public static JPanel topBar(String userName, int activeStep) {
+    /** Bar gelap di atas: merek, menu sesuai peran (klik untuk pindah), nama pengguna, dan Keluar. */
+    public static JPanel topBar(JFrame owner, int activeStep) {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(INK);
         bar.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
@@ -113,14 +113,53 @@ public final class Theme {
         brand.setForeground(Color.WHITE);
         left.add(brand);
         left.add(Box.createHorizontalStrut(16));
-        left.add(chip("1  Target Karier", activeStep == 1));
-        left.add(chip("2  Unggah CV", activeStep == 2));
+        // Menu mengikuti peran; angka = argumen Nav.go (nomor form dari dosen)
+        String[] names;
+        int[] steps;
+        if ("admin".equals(Auth.role)) {
+            names = new String[]{"Master Data"};
+            steps = new int[]{7};
+        } else if ("hr".equals(Auth.role)) {
+            names = new String[]{"Rekrutmen"};
+            steps = new int[]{8};
+        } else {
+            names = new String[]{"Profil", "Target Karier", "Unggah CV", "Keahlian", "Bukti"};
+            steps = new int[]{2, 3, 4, 5, 6};
+        }
+        for (int i = 0; i < names.length; i++) {
+            final int step = steps[i];
+            JLabel c = chip(names[i], step == activeStep);
+            if (step != activeStep) {
+                c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                c.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        Nav.go(owner, step);
+                    }
+                });
+            }
+            left.add(c);
+        }
 
-        JLabel user = new JLabel(userName == null ? "" : userName);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        right.setOpaque(false);
+        JLabel user = new JLabel(Db.userName == null ? "" : Db.userName);
         user.setForeground(SURFACE);
+        JLabel logout = new JLabel("Keluar");
+        logout.setFont(BOLD);
+        logout.setForeground(BLUE_TINT);
+        logout.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        logout.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Nav.logout(owner);
+            }
+        });
+        right.add(user);
+        right.add(logout);
 
         bar.add(left, BorderLayout.WEST);
-        bar.add(user, BorderLayout.EAST);
+        bar.add(right, BorderLayout.EAST);
         return bar;
     }
 
@@ -132,6 +171,54 @@ public final class Theme {
         l.setForeground(active ? PRIMARY : SURFACE);
         l.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
         return l;
+    }
+
+    // ---------- Input, label bidang, dan tab ----------
+    public static void input(javax.swing.text.JTextComponent c) {
+        c.setBackground(SURFACE);
+        c.setForeground(INK);
+        c.setCaretColor(INK);
+        c.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+    }
+
+    /** Label kecil uppercase di atas sebuah input. */
+    public static JPanel field(String label, JComponent input) {
+        JPanel p = new JPanel(new BorderLayout(0, 6));
+        p.setOpaque(false);
+        p.add(tag(label), BorderLayout.NORTH);
+        p.add(input, BorderLayout.CENTER);
+        return p;
+    }
+
+    public static JLabel tab(String text) {
+        JLabel l = new JLabel(text, SwingConstants.CENTER);
+        l.setOpaque(true);
+        l.setBorder(BorderFactory.createEmptyBorder(8, 20, 8, 20));
+        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setTabActive(l, false);
+        return l;
+    }
+
+    public static void setTabActive(JLabel l, boolean active) {
+        l.setBackground(active ? BLUE_TINT : BG);
+        l.setForeground(active ? PRIMARY : MUTED);
+        l.setFont(active ? BOLD : BASE);
+    }
+
+    /** Susun komponen vertikal, melebar penuh, dengan jarak antar baris. */
+    public static JPanel stack(JComponent... parts) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
+        for (JComponent c : parts) {
+            c.setAlignmentX(Component.LEFT_ALIGNMENT);
+            c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
+            p.add(c);
+            p.add(Box.createVerticalStrut(12));
+        }
+        return p;
     }
 
     // ---------- Tombol ----------

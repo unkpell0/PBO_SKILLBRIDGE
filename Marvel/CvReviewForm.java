@@ -48,7 +48,7 @@ public class CvReviewForm extends JFrame {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
-        JLabel tag = Theme.tag("Langkah 2 \u00B7 Mahasiswa");
+        JLabel tag = Theme.tag("Mahasiswa");
         JLabel title = Theme.title("Unggah & Review CV");
         JLabel sub = Theme.subtitle("Skill dari CV muncul sebagai kandidat. Kamu yang memutuskan mana yang sah.");
         JPanel banner = Theme.banner("Hasil ekstraksi belum tersimpan. Centang yang benar, tambahkan yang kurang, lalu konfirmasi.");
@@ -108,8 +108,7 @@ public class CvReviewForm extends JFrame {
         // ----- Tombol bawah -----
         JButton backBtn = Theme.ghost("Kembali");
         backBtn.addActionListener(e -> {
-            new TargetKarierForm().setVisible(true);
-            dispose();
+            Nav.go(this, 3);
         });
         JButton saveBtn = Theme.accent("Konfirmasi & Simpan");
         saveBtn.addActionListener(e -> save());
@@ -126,7 +125,7 @@ public class CvReviewForm extends JFrame {
         body.add(buttons, BorderLayout.SOUTH);
 
         setLayout(new BorderLayout());
-        add(Theme.topBar(Db.userName, 2), BorderLayout.NORTH);
+        add(Theme.topBar(this, 4), BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
 
         loadSkillOptions();
