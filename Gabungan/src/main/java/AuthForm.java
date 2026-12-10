@@ -250,13 +250,9 @@ public class AuthForm extends JFrame {
 
         // Masuk ke dashboard sesuai hak akses
         switch (Auth.role) {
-            case "student" -> Nav.go(this, Nav.firstAvailable(3, 2, 4, 5, 6));   // halaman awal: Target Karier
             case "admin" -> Nav.go(this, 7);
             case "hr" -> Nav.go(this, 8);
-            default -> {
-                Auth.clear();
-                warn("Peran akun tidak dikenali.");
-            }
+            default -> Nav.go(this, 2);
         }
     }
 

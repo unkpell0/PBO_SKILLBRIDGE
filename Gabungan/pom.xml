@@ -19,7 +19,6 @@
             <artifactId>postgresql</artifactId>
             <version>42.7.7</version>
         </dependency>
-        <!-- Ekstraksi teks PDF di form Unggah & Review CV (API 2.x: PDDocument.load) -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
@@ -28,17 +27,11 @@
     </dependencies>
 
     <build>
-        <sourceDirectory>${project.basedir}</sourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
-                <configuration>
-                    <includes>
-                        <include>*.java</include>
-                    </includes>
-                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>

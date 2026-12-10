@@ -1,1 +1,5 @@
 /target/
+/uploads/
+.vscode/
+.idea/
+*.class

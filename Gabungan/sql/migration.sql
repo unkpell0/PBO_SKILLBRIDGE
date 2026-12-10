@@ -1,55 +1,44 @@
--- Database SkillBridge (Registrasi/Login, Profil, Keahlian, Bukti, Master Data, Rekrutmen)
--- Cara pakai:
---   createdb -U postgres skillbridge
---   psql -U postgres -d skillbridge -f schema.sql
--- PERHATIAN: file ini menghapus dan membuat ulang semua tabel.
--- Kalau database sudah berisi data, pakai migration.sql.
+-- Untuk database yang SUDAH berjalan (data lama tetap aman). Aman dijalankan berulang.
+--   psql -U postgres -d skillbridge -f migration.sql
 
-DROP TABLE IF EXISTS recruitment_actions, evidence_skills, evidence, user_skills, career_skills,
-                     student_profiles, users, careers, skills CASCADE;
-
-CREATE TABLE skills (
+-- ---------- Master data ----------
+CREATE TABLE IF NOT EXISTS skills (
     id   SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE
 );
-CREATE UNIQUE INDEX skills_name_lower_uk ON skills (lower(name));
+CREATE UNIQUE INDEX IF NOT EXISTS skills_name_lower_uk ON skills (lower(name));
 
-CREATE TABLE careers (
+CREATE TABLE IF NOT EXISTS careers (
     id          SERIAL PRIMARY KEY,
     name        VARCHAR(100) NOT NULL UNIQUE,
     description TEXT
 );
-CREATE UNIQUE INDEX careers_name_lower_uk ON careers (lower(name));
+CREATE UNIQUE INDEX IF NOT EXISTS careers_name_lower_uk ON careers (lower(name));
 
--- Skill WAJIB per karier. Hanya pemetaan: tanpa bobot, prioritas, atau skor.
-CREATE TABLE career_skills (
+CREATE TABLE IF NOT EXISTS career_skills (
     career_id INT NOT NULL REFERENCES careers(id) ON DELETE CASCADE,
     skill_id  INT NOT NULL REFERENCES skills(id)  ON DELETE CASCADE,
     PRIMARY KEY (career_id, skill_id)
 );
 
-CREATE TABLE users (
-    id               SERIAL PRIMARY KEY,
-    name             VARCHAR(100) NOT NULL,
-    email            VARCHAR(150) NOT NULL UNIQUE,
-    password_hash    CHAR(64)     NOT NULL,           -- SHA-256 hex
-    role             VARCHAR(10)  NOT NULL DEFAULT 'student'
-                     CHECK (role IN ('student', 'hr', 'admin')),
-    target_career_id INT REFERENCES careers(id) ON DELETE SET NULL   -- dipakai form 3 (anggota lain)
-);
+-- ---------- Pengguna ----------
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('student', 'hr', 'admin'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS target_career_id INT REFERENCES careers(id) ON DELETE SET NULL;
 
-CREATE TABLE student_profiles (
-    user_id   INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    campus    VARCHAR(150),
-    major     VARCHAR(100),
-    semester  SMALLINT CHECK (semester BETWEEN 1 AND 14),
-    city      VARCHAR(100),
-    phone     VARCHAR(20),
-    bio       TEXT CHECK (char_length(bio) <= 300),
-    is_public BOOLEAN NOT NULL DEFAULT FALSE          -- HR hanya melihat profil publik
+CREATE TABLE IF NOT EXISTS student_profiles (
+    user_id  INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    campus   VARCHAR(150),
+    major    VARCHAR(100),
+    semester SMALLINT CHECK (semester BETWEEN 1 AND 14),
+    city     VARCHAR(100),
+    phone    VARCHAR(20),
+    bio      TEXT CHECK (char_length(bio) <= 300)
 );
+ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;
 
-CREATE TABLE user_skills (
+-- ---------- Keahlian & bukti ----------
+CREATE TABLE IF NOT EXISTS user_skills (
     user_id  INT NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
     skill_id INT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
     status   VARCHAR(10) NOT NULL DEFAULT 'candidate'
@@ -57,17 +46,23 @@ CREATE TABLE user_skills (
     PRIMARY KEY (user_id, skill_id)
 );
 
-CREATE TABLE evidence (
+CREATE TABLE IF NOT EXISTS evidence (
     id      SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type    VARCHAR(20)  NOT NULL
             CHECK (type IN ('CV', 'Project', 'Portfolio', 'Sertifikat')),
     title   VARCHAR(200) NOT NULL,
-    url     TEXT,
-    CONSTRAINT evidence_id_user_uk UNIQUE (id, user_id)
+    url     TEXT
 );
 
-CREATE TABLE evidence_skills (
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'evidence_id_user_uk') THEN
+        ALTER TABLE evidence ADD CONSTRAINT evidence_id_user_uk UNIQUE (id, user_id);
+    END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS evidence_skills (
     evidence_id INT NOT NULL,
     user_id     INT NOT NULL,
     skill_id    INT NOT NULL,
@@ -76,9 +71,8 @@ CREATE TABLE evidence_skills (
     FOREIGN KEY (user_id, skill_id)    REFERENCES user_skills (user_id, skill_id) ON DELETE CASCADE
 );
 
--- Keputusan rekrutmen oleh HR: satu baris = satu pengiriman (riwayat bertambah, tidak diubah).
--- CHECK memastikan kolom wajib terisi sesuai jenisnya.
-CREATE TABLE recruitment_actions (
+-- ---------- Rekrutmen ----------
+CREATE TABLE IF NOT EXISTS recruitment_actions (
     id           SERIAL PRIMARY KEY,
     hr_id        INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     candidate_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -93,9 +87,9 @@ CREATE TABLE recruitment_actions (
         OR (interview_at IS NOT NULL AND mode IS NOT NULL AND location IS NOT NULL)),
     CONSTRAINT ra_offer_chk CHECK (type <> 'offer' OR job_title IS NOT NULL)
 );
-CREATE INDEX ra_candidate_idx ON recruitment_actions (candidate_id, hr_id);
+CREATE INDEX IF NOT EXISTS ra_candidate_idx ON recruitment_actions (candidate_id, hr_id);
 
--- ---------- Data awal ----------
+-- ---------- Data awal (hanya menambah yang belum ada) ----------
 INSERT INTO skills (name) VALUES
  ('Java'), ('PHP'), ('SQL'), ('PostgreSQL'), ('REST API'), ('Git'),
  ('HTML'), ('CSS'), ('JavaScript'), ('Figma'), ('Laravel'), ('Problem Solving')
@@ -119,16 +113,13 @@ JOIN careers c ON c.name = m.career
 JOIN skills  s ON s.name = m.skill
 ON CONFLICT DO NOTHING;
 
--- Akun uji (password semuanya: demo123)
 INSERT INTO users (name, email, password_hash, role) VALUES
- ('Demo Mahasiswa', 'demo@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
  ('Demo HR',        'hr@skillbridge.id',    encode(sha256('demo123'::bytea), 'hex'), 'hr'),
  ('Demo Admin',     'admin@skillbridge.id', encode(sha256('demo123'::bytea), 'hex'), 'admin'),
  ('Sari Wulandari', 'sari@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
  ('Budi Santoso',   'budi@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student')
 ON CONFLICT (email) DO NOTHING;
 
--- Dua kandidat contoh untuk demo HR: Sari publik, Budi privat (tidak boleh terlihat HR)
 INSERT INTO student_profiles (user_id, campus, major, semester, city, bio, is_public)
 SELECT u.id, v.campus, v.major, v.sem, v.city, v.bio, v.pub FROM (VALUES
  ('sari@skillbridge.id', 'Politeknik Negeri Malang', 'Teknik Informatika', 5::smallint, 'Malang',
