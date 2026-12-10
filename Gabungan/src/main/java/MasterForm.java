@@ -72,7 +72,7 @@ public class MasterForm extends JFrame {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
-        JLabel tag = Theme.tag("Admin");
+        JLabel tag = Theme.tag("hr".equals(Auth.role) ? "HR Recruiter" : "Admin");
         JLabel title = Theme.title("Master Karier & Skill");
         JLabel sub = Theme.subtitle("Kelola katalog skill dan karier, lalu petakan skill wajib untuk tiap karier.");
         for (JComponent c : new JComponent[]{tag, title, sub}) c.setAlignmentX(Component.LEFT_ALIGNMENT);
