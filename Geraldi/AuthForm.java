@@ -200,7 +200,7 @@ public class AuthForm extends JFrame {
 
         // Masuk ke dashboard sesuai hak akses
         switch (Auth.role) {
-            case "student" -> Nav.go(this, 1);
+            case "student" -> Nav.go(this, 2);
             case "admin" -> Nav.go(this, 7);
             case "hr" -> Nav.go(this, 8);
             default -> {

@@ -12,7 +12,7 @@ public class TargetKarierForm extends JFrame {
     public TargetKarierForm() {
         super("SkillBridge - Target Karier");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(620, 500);
+        setSize(860, 520);
         setLocationRelativeTo(null);
         getContentPane().setBackground(Theme.BG);
 
@@ -28,7 +28,7 @@ public class TargetKarierForm extends JFrame {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
-        JLabel tag = Theme.tag("Langkah 1 \u00B7 Mahasiswa");
+        JLabel tag = Theme.tag("Mahasiswa");
         JLabel title = Theme.title("Pilih Target Karier");
         JLabel sub = Theme.subtitle("Posisi ini menjadi acuan untuk menghitung skill gap kamu.");
         tag.setAlignmentX(LEFT_ALIGNMENT);
@@ -63,8 +63,7 @@ public class TargetKarierForm extends JFrame {
         saveBtn.addActionListener(e -> save());
         JButton nextBtn = Theme.accent("Lanjut ke Unggah CV  \u2192");
         nextBtn.addActionListener(e -> {
-            new CvReviewForm().setVisible(true);
-            dispose();
+            Nav.go(this, 4);
         });
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
@@ -79,7 +78,7 @@ public class TargetKarierForm extends JFrame {
         body.add(buttons, BorderLayout.SOUTH);
 
         setLayout(new BorderLayout());
-        add(Theme.topBar(Db.userName, 1), BorderLayout.NORTH);
+        add(Theme.topBar(this, 3), BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
 
         careerBox.addActionListener(e -> {
@@ -94,8 +93,9 @@ public class TargetKarierForm extends JFrame {
             try (Statement st = c.createStatement();
                  ResultSet rs = st.executeQuery("SELECT id, name, description FROM careers ORDER BY name")) {
                 while (rs.next()) {
-                    careerBox.addItem(new Item(rs.getInt("id"), rs.getString("name")));
+                    // isi deskripsi DULU: addItem memicu listener combo yang langsung membaca peta ini
                     descriptions.put(rs.getInt("id"), rs.getString("description"));
+                    careerBox.addItem(new Item(rs.getInt("id"), rs.getString("name")));
                 }
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT target_career_id FROM users WHERE id = ?")) {
