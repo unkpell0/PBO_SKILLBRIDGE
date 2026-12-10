@@ -1,7 +1,7 @@
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** Sesi peran + hashing password. Dipisah supaya Db.java (berisi password database-mu) tidak perlu diubah. */
+/** Sesi peran + hashing password. */
 public final class Auth {
     private Auth() {
     }
