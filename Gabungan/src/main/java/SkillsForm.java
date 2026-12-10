@@ -1,7 +1,7 @@
-import java.awt.*;
-import java.sql.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.sql.*;
 
 public class SkillsForm extends JFrame {
     // kolom: id (disembunyikan), Keahlian, Jumlah bukti

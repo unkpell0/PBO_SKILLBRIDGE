@@ -1,16 +1,16 @@
-import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.sql.*;
-import java.text.ParseException;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Set;
-import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.text.ParseException;
+import java.awt.*;
+import java.sql.*;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 public class ProfilForm extends JFrame {
     private static final int CAMPUS_MAX = 150;
@@ -32,6 +32,7 @@ public class ProfilForm extends JFrame {
     private final JTextArea bioArea = new JTextArea(4, 30);
     private final JLabel bioCount = Theme.subtitle("0/" + BIO_MAX);
     private final JLabel bioFeedback = Theme.validationLabel();
+    private final JCheckBox publicBox = new JCheckBox("Tampilkan profil saya ke HR (publik)");
     private final Set<JTextComponent> touchedInputs = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public ProfilForm() {
@@ -151,7 +152,11 @@ public class ProfilForm extends JFrame {
         grid.setOpaque(false);
         addRow(grid, academicRow, 0, 16);
         addRow(grid, contactRow, 1, 16);
-        addRow(grid, bioPanel, 2, 0);
+        publicBox.setOpaque(false);
+        publicBox.setFont(Theme.BASE);
+        publicBox.setForeground(Theme.INK);
+        addRow(grid, bioPanel, 2, 8);
+        addRow(grid, publicBox, 3, 0);
 
         JPanel card = Theme.card();
         card.add(grid, BorderLayout.NORTH);
@@ -264,7 +269,7 @@ public class ProfilForm extends JFrame {
     }
 
     private void load() {
-        String sql = "SELECT campus, major, semester, city, phone, bio FROM student_profiles WHERE user_id = ?";
+        String sql = "SELECT campus, major, semester, city, phone, bio, is_public FROM student_profiles WHERE user_id = ?";
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, Db.userId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -281,6 +286,7 @@ public class ProfilForm extends JFrame {
                     cityField.setText(nz(rs.getString(4)));
                     phoneField.setText(nz(rs.getString(5)));
                     bioArea.setText(nz(rs.getString(6)));
+                    publicBox.setSelected(rs.getBoolean(7));
                 }
             }
         } catch (Exception ex) {
@@ -320,10 +326,11 @@ public class ProfilForm extends JFrame {
             return;
         }
 
-        String sql = "INSERT INTO student_profiles (user_id, campus, major, semester, city, phone, bio) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?) "
+        String sql = "INSERT INTO student_profiles (user_id, campus, major, semester, city, phone, bio, is_public) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT (user_id) DO UPDATE SET campus = EXCLUDED.campus, major = EXCLUDED.major, "
-                + "semester = EXCLUDED.semester, city = EXCLUDED.city, phone = EXCLUDED.phone, bio = EXCLUDED.bio";
+                + "semester = EXCLUDED.semester, city = EXCLUDED.city, phone = EXCLUDED.phone, bio = EXCLUDED.bio, "
+                + "is_public = EXCLUDED.is_public";
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, Db.userId);
             ps.setString(2, campus);
@@ -332,6 +339,7 @@ public class ProfilForm extends JFrame {
             ps.setString(5, blankToNull(city));
             ps.setString(6, blankToNull(phone));
             ps.setString(7, blankToNull(bio));
+            ps.setBoolean(8, publicBox.isSelected());
             ps.executeUpdate();
             JOptionPane.showMessageDialog(this, "Profil disimpan.");
         } catch (Exception ex) {

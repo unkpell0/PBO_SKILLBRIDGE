@@ -1,9 +1,9 @@
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.*;
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 
 /** Form 7 (Admin): CRUD skill dan karier, lalu memetakan skill WAJIB untuk tiap karier. */
 public class MasterForm extends JFrame {

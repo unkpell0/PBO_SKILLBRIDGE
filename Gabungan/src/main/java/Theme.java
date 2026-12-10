@@ -192,7 +192,6 @@ public final class Theme {
         return p;
     }
 
-    /** Input + pesan validasi di bawahnya (dipakai AuthForm dan ProfilForm). */
     public static JPanel field(String label, JComponent input, JComponent feedback) {
         JPanel p = field(label, input);
         p.add(feedback, BorderLayout.SOUTH);
