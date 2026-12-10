@@ -1,6 +1,10 @@
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -17,7 +21,7 @@ public class ProfilForm extends JFrame {
     private static final int MAJOR_MAX = 100;
     private static final int CITY_MAX = 100;
     private static final int BIO_MAX = 300;
-    private static final Pattern PHONE = Pattern.compile("^[0-9+\\-\\s()]{8,20}$");
+    private static final Pattern PHONE = Pattern.compile("^[0-9]{8,20}$");
 
     private final JTextField campusField = new JTextField();
     private final JLabel campusFeedback = Theme.validationLabel();
@@ -42,6 +46,7 @@ public class ProfilForm extends JFrame {
         getContentPane().setBackground(Theme.BG);
 
         for (JTextField f : new JTextField[]{campusField, majorField, cityField, phoneField}) Theme.input(f);
+        restrictPhoneToDigits();
         phoneFeedback.setEditable(false);
         phoneFeedback.setFocusable(false);
         phoneFeedback.setLineWrap(true);
@@ -232,7 +237,7 @@ public class ProfilForm extends JFrame {
     private void updatePhoneFeedback() {
         String phone = phoneField.getText().trim();
         String message = touchedInputs.contains(phoneField) && !phone.isEmpty() && !PHONE.matcher(phone).matches()
-                ? "Nomor HP: 8-20 karakter (angka, spasi, +, -, atau kurung)."
+                ? "Nomor HP harus 8-20 digit."
                 : "";
         phoneFeedback.setText(message);
     }
@@ -279,7 +284,7 @@ public class ProfilForm extends JFrame {
                         }
                     }
                     cityField.setText(nz(rs.getString(4)));
-                    phoneField.setText(nz(rs.getString(5)));
+                    phoneField.setText(digitsOnly(nz(rs.getString(5))));
                     bioArea.setText(nz(rs.getString(6)));
                 }
             }
@@ -341,6 +346,34 @@ public class ProfilForm extends JFrame {
 
     private static String nz(String s) {
         return s == null ? "" : s;
+    }
+
+    private void restrictPhoneToDigits() {
+        ((AbstractDocument) phoneField.getDocument()).setDocumentFilter(new DocumentFilter() {
+            private boolean isDigits(String text) {
+                return text == null || text.matches("[0-9]*");
+            }
+
+            @Override
+            public void insertString(FilterBypass fb, int offset, String text, AttributeSet attributes)
+                    throws BadLocationException {
+                if (isDigits(text)) {
+                    super.insertString(fb, offset, text, attributes);
+                }
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attributes)
+                    throws BadLocationException {
+                if (isDigits(text)) {
+                    super.replace(fb, offset, length, text, attributes);
+                }
+            }
+        });
+    }
+
+    private static String digitsOnly(String value) {
+        return value.replaceAll("[^0-9]", "");
     }
 
     private static String blankToNull(String s) {

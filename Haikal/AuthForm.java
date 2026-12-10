@@ -155,6 +155,13 @@ public class AuthForm extends JFrame {
         btn.addActionListener(e -> doRegister());
         regConfirm.addActionListener(e -> doRegister());
 
+        JButton cancelBtn = Theme.ghost("Batal");
+        cancelBtn.addActionListener(e -> cancelRegister());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(cancelBtn);
+        buttons.add(btn);
+
         JPanel card = Theme.card();
         card.add(stack(
                 Theme.title("Buat akun baru"),
@@ -164,7 +171,7 @@ public class AuthForm extends JFrame {
                 Theme.field("Email", regEmail, regEmailFeedback),
                 Theme.field("Password (min. 6 karakter)", passwordInput(regPass), regPassFeedback),
                 Theme.field("Ulangi password", passwordInput(regConfirm), regConfirmFeedback),
-                btn), BorderLayout.NORTH);
+                buttons), BorderLayout.NORTH);
         return card;
     }
 
@@ -297,20 +304,35 @@ public class AuthForm extends JFrame {
         }
 
         JOptionPane.showMessageDialog(this, "Akun berhasil dibuat. Silakan masuk.");
-        regName.setText("");
-        regPass.setText("");
-        regConfirm.setText("");
+        clearRegisterForm();
         loginEmail.setText(email);
         loginPass.setText("");
-        regEmail.setText("");
-        touchedInputs.clear();
+        touchedInputs.remove(loginEmail);
+        touchedInputs.remove(loginPass);
         updateLoginEmailFeedback();
         updateLoginPasswordFeedback();
+        showTab(true);
+    }
+
+    private void cancelRegister() {
+        clearRegisterForm();
+        showTab(true);
+    }
+
+    private void clearRegisterForm() {
+        regName.setText("");
+        regEmail.setText("");
+        regPass.setText("");
+        regConfirm.setText("");
+        roleBox.setSelectedIndex(0);
+        touchedInputs.remove(regName);
+        touchedInputs.remove(regEmail);
+        touchedInputs.remove(regPass);
+        touchedInputs.remove(regConfirm);
         updateNameFeedback();
         updateEmailFeedback();
         updateRegisterPasswordFeedback();
         updateConfirmFeedback();
-        showTab(true);
     }
 
     private void warn(String msg) {
