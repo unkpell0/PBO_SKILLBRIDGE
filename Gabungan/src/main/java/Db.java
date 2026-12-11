@@ -6,7 +6,7 @@ import java.sql.SQLException;
  *  Nilai koneksi bisa diganti lewat environment variable tanpa mengubah kode:
  *  SKILLBRIDGE_DB_URL, SKILLBRIDGE_DB_USER, SKILLBRIDGE_DB_PASSWORD. */
 public final class Db {
-    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/skillbridge";
+    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/pbo_skillbridge";
     private static final String DEFAULT_USER = "postgres";
     private static final String DEFAULT_PASS = "1234";
 
