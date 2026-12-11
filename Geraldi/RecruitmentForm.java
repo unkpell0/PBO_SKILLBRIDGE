@@ -528,19 +528,25 @@ public class RecruitmentForm extends JFrame {
     }
 
     // ---------- Kirim ----------
-    /** Memvalidasi input form keputusan dan menyimpannya ke database secara atomik (memastikan aturan alur rekrutmen terpenuhi). */
+    /**
+     * Memvalidasi input form keputusan dan menyimpannya ke database secara atomik
+     * (memastikan aturan alur rekrutmen dan status profil publik kandidat tetap terpenuhi).
+     */
     private void send() {
+        // Validasi 1: kandidat harus sudah dipilih di tabel
         Integer candidate = selectedCandidate();
         if (candidate == null) {
             warn("Pilih kandidat dulu.");
             return;
         }
+        // Validasi 2: panjang catatan opsional maksimal NOTE_MAX (500 karakter)
         String note = noteArea.getText().trim();
         if (note.length() > NOTE_MAX) {
             warn("Catatan maksimal " + NOTE_MAX + " karakter (sekarang " + note.length() + ").");
             return;
         }
 
+        // Validasi 3: pastikan jenis keputusan yang dipilih masih sah sesuai riwayat tahapan kandidat
         int idx = selectedDecisionIndex();
         String type = TYPES[idx];
         String blocked = blockedBy(idx);
@@ -555,8 +561,10 @@ public class RecruitmentForm extends JFrame {
         String jobTitle = null, mode = null, place = null;
         Timestamp when = null;
 
+        // Validasi 4: validasi field khusus sesuai jenis keputusan ("interview" atau "offer")
         if ("interview".equals(type)) {
             Date d = (Date) dateSpin.getValue();
+            // Jadwal wawancara tidak boleh di masa lalu atau tepat saat ini
             if (!d.after(new Date())) {
                 warn("Jadwal wawancara harus di masa depan.");
                 return;
@@ -565,16 +573,19 @@ public class RecruitmentForm extends JFrame {
             boolean online = modeBox.getSelectedIndex() == 0;
             mode = online ? "online" : "offline";
             place = placeField.getText().trim();
+            // Link atau lokasi wawancara wajib diisi dan maksimal 300 karakter
             if (place.isEmpty() || place.length() > 300) {
                 warn(online ? "Isi link wawancara online." : "Isi lokasi wawancara.");
                 return;
             }
+            // Jika mode online, pastikan link diawali http:// atau https://
             if (online && !URL.matcher(place).matches()) {
                 warn("Link wawancara online harus diawali http:// atau https://.");
                 return;
             }
         } else if ("offer".equals(type)) {
             jobTitle = jobField.getText().trim();
+            // Posisi pekerjaan wajib diisi dan maksimal 150 karakter
             if (jobTitle.isEmpty() || jobTitle.length() > 150) {
                 warn("Posisi yang ditawarkan wajib diisi (maksimal 150 karakter).");
                 return;
@@ -649,8 +660,12 @@ public class RecruitmentForm extends JFrame {
         loadHistory();
     }
 
-    // Hapus semua keputusan HR ini untuk kandidat terpilih. Tidak bisa dibatalkan -> konfirmasi dulu.
+    /**
+     * Menghapus semua keputusan HR ini untuk kandidat terpilih setelah konfirmasi pengguna.
+     * Digunakan bila proses rekrutmen ingin diulang dari awal.
+     */
     private void resetHistory() {
+        // Validasi: kandidat harus dipilih dan riwayatnya tidak boleh sudah kosong
         Integer candidate = selectedCandidate();
         if (candidate == null) {
             warn("Pilih kandidat dulu.");

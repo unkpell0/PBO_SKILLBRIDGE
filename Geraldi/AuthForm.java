@@ -187,10 +187,13 @@ public class AuthForm extends JFrame {
     private void doLogin() {
         String email = loginEmail.getText().trim().toLowerCase();
         String pass = new String(loginPass.getPassword());
+        // Validasi input dasar: email dan password tidak boleh kosong
         if (email.isEmpty() || pass.isEmpty()) {
             warn("Email dan password wajib diisi.");
             return;
         }
+
+        // Cocokkan email dan hash SHA-256 password terhadap tabel users
 
         String sql = "SELECT id, name, role FROM users WHERE email = ? AND password_hash = ?";
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -230,18 +233,23 @@ public class AuthForm extends JFrame {
         String confirm = new String(regConfirm.getPassword());
         String role = roleBox.getSelectedIndex() == 0 ? "student" : "hr";
 
+        // Validasi input pendaftaran secara berurutan:
+        // 1. Nama lengkap tidak boleh kosong
         if (name.isEmpty()) {
             warn("Nama wajib diisi.");
             return;
         }
+        // 2. Format email harus sesuai pola regex (ada @ dan domain)
         if (!EMAIL.matcher(email).matches()) {
             warn("Format email tidak valid.");
             return;
         }
+        // 3. Panjang password minimal 6 karakter
         if (pass.length() < 6) {
             warn("Password minimal 6 karakter.");
             return;
         }
+        // 4. Password dan konfirmasi password harus sama persis
         if (!pass.equals(confirm)) {
             warn("Konfirmasi password tidak sama.");
             return;
