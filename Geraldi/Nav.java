@@ -14,16 +14,22 @@ public final class Nav {
     private Nav() {
     }
 
+    // Daftar nama class form yang diindeks berdasarkan nomor form (0..8)
     private static final String[] FORMS = {
             "AuthForm", "AuthForm", "ProfilForm", "TargetKarierForm", "CvReviewForm",
             "SkillsForm", "EvidenceForm", "MasterForm", "RecruitmentForm"
     };
 
+    /**
+     * Membuka form tujuan sesuai nomor {@code step} dan menutup jendela asal ({@code from}).
+     * Jika peran tidak diizinkan mengakses {@code step}, pengguna diarahkan kembali ke halaman masuk (0).
+     */
     public static void go(JFrame from, int step) {
         if (!allowed(step)) step = 0;
         String name = step >= 0 && step < FORMS.length ? FORMS[step] : FORMS[0];
         JFrame next;
         try {
+            // Instansiasi dinamis via reflection agar tidak bergantung langsung pada semua class form
             next = (JFrame) Class.forName(name).getDeclaredConstructor().newInstance();
         } catch (ClassNotFoundException e) {
             JOptionPane.showMessageDialog(from, "Form " + name + " belum ada di proyek ini (dikerjakan anggota lain).",
@@ -39,6 +45,7 @@ public final class Nav {
         from.dispose();
     }
 
+    /** Memeriksa hak akses form berdasarkan peran pengguna yang sedang login. */
     private static boolean allowed(int step) {
         return switch (step) {
             case 2, 3, 4, 5, 6 -> "student".equals(Auth.role);
@@ -48,6 +55,7 @@ public final class Nav {
         };
     }
 
+    /** Menghapus sesi aktif dan mengarahkan pengguna kembali ke form login. */
     public static void logout(JFrame from) {
         Auth.clear();
         go(from, 0);

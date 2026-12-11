@@ -1,20 +1,25 @@
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** Sesi peran + hashing password. */
+/** Menyimpan peran sesi aktif dan utilitas hashing password. */
 public final class Auth {
     private Auth() {
     }
 
-    public static String role; // "student" atau "hr"
+    /** Peran pengguna yang sedang login: "student", "admin", atau "hr" (null jika belum masuk). */
+    public static String role;
 
+    /** Menghapus seluruh data sesi pengguna saat logout atau ketika peran tidak valid. */
     public static void clear() {
         Db.userId = 0;
         Db.userName = null;
         role = null;
     }
 
-    // Harus identik dengan sha256() di schema.sql agar akun seed bisa login
+    /**
+     * Menghasilkan hash SHA-256 dalam format heksadesimal huruf kecil.
+     * Harus identik dengan fungsi sha256() di schema.sql agar akun seed dapat login.
+     */
     public static String sha256(String s) {
         try {
             byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));

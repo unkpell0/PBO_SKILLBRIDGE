@@ -1,3 +1,4 @@
+package src.main.java;
 import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -120,8 +121,8 @@ public final class Theme {
             names = new String[]{"Master Data"};
             steps = new int[]{7};
         } else if ("hr".equals(Auth.role)) {
-            names = new String[]{"Rekrutmen"};
-            steps = new int[]{8};
+            names = new String[]{"Rekrutmen", "Master Data"};
+            steps = new int[]{8, 7};
         } else {
             names = new String[]{"Profil", "Target Karier", "Unggah CV", "Keahlian", "Bukti"};
             steps = new int[]{2, 3, 4, 5, 6};
@@ -192,6 +193,7 @@ public final class Theme {
         return p;
     }
 
+    /** Input + pesan validasi di bawahnya (dipakai AuthForm dan ProfilForm). */
     public static JPanel field(String label, JComponent input, JComponent feedback) {
         JPanel p = field(label, input);
         p.add(feedback, BorderLayout.SOUTH);
@@ -245,6 +247,72 @@ public final class Theme {
 
     public static JButton ghost(String text) {
         return new RoundedButton(text, SURFACE, BLUE_TINT, INK, true);
+    }
+
+    // ---------- Pilihan (chip) ----------
+    /** Pilihan bergaya kartu untuk mengganti radio button. Pakai dengan ButtonGroup. */
+    public static JToggleButton choice(String text) {
+        return new ChoiceToggle(text);
+    }
+
+    private static class ChoiceToggle extends JToggleButton {
+        private boolean over;
+
+        ChoiceToggle(String text) {
+            super(text);
+            setFont(BASE);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setRolloverEnabled(false);
+            setHorizontalAlignment(SwingConstants.LEFT);
+            setBorder(BorderFactory.createEmptyBorder(9, 12, 9, 12));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    over = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    over = false;
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        public Color getForeground() {
+            if (!isEnabled()) return MUTED;
+            return isSelected() ? Color.WHITE : INK;
+        }
+
+        @Override
+        public void setSelected(boolean b) {
+            super.setSelected(b);
+            setFont(b ? BOLD : BASE);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth() - 1, h = getHeight() - 1;
+            Color fill = !isEnabled() ? BG
+                    : isSelected() ? PRIMARY
+                    : over ? BLUE_TINT : SURFACE;
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, w, h, 10, 10);
+            if (!isSelected()) {
+                g2.setColor(BORDER);
+                g2.drawRoundRect(0, 0, w, h, 10, 10);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 
     private static class RoundedButton extends JButton {

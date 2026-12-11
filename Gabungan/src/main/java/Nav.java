@@ -1,3 +1,4 @@
+package src.main.java;
 import javax.swing.JFrame;
 
 /** Satu tempat untuk pindah antar form: buka form tujuan, tutup form asal.
@@ -28,7 +29,7 @@ public final class Nav {
     private static boolean allowed(int step) {
         return switch (step) {
             case 2, 3, 4, 5, 6 -> "student".equals(Auth.role);
-            case 7 -> "admin".equals(Auth.role);
+            case 7 -> "admin".equals(Auth.role) || "hr".equals(Auth.role);
             case 8 -> "hr".equals(Auth.role);
             default -> true;
         };

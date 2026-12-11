@@ -1,3 +1,4 @@
+package src.main.java;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -6,12 +7,16 @@ import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.sql.*;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Form 8 (HR): kirim Shortlist, undangan wawancara, atau penawaran kerja ke kandidat berprofil publik. */
+/** Form 8 (HR): kirim undangan wawancara, penawaran kerja, atau penolakan ke kandidat berprofil publik. */
 public class RecruitmentForm extends JFrame {
     private static final int NOTE_MAX = 500;
     private static final Pattern URL = Pattern.compile("^https?://\\S+$");
@@ -33,9 +38,20 @@ public class RecruitmentForm extends JFrame {
     private final JTextArea detailArea = new JTextArea(4, 30);
 
     // ----- Keputusan -----
-    private final JRadioButton shortlistRadio = new JRadioButton("Shortlist", true);
-    private final JRadioButton interviewRadio = new JRadioButton("Wawancara");
-    private final JRadioButton offerRadio = new JRadioButton("Penawaran kerja");
+    // Satu jenis keputusan maksimal sekali per kandidat per HR (dijaga juga oleh unique index DB).
+    // "shortlist" tidak lagi bisa dikirim dari form ini, tapi tetap dikenali saat membaca data lama.
+    private static final String[] TYPES = {"interview", "offer", "reject", "accepted", "declined"};
+    private static final String[] TYPE_LABELS =
+            {"Wawancara", "Penawaran kerja", "Tidak lolos", "Menerima tawaran", "Menolak tawaran"};
+    // Hasil tawaran (accepted/declined) disembunyikan sampai penawaran kerja terkirim.
+    private static final int OFFER_IDX = 1;
+    private static final int ACCEPTED_IDX = 3;
+    private static final int DECLINED_IDX = 4;
+    private final JToggleButton[] decisionRadios = new JToggleButton[TYPES.length];
+    private final ButtonGroup decisionGroup = new ButtonGroup();
+    private JPanel decisionPanel;
+    private final JLabel ruleHint = new JLabel(" ");
+    private final JButton sendBtn = Theme.accent("Kirim Keputusan");
     private final CardLayout detailCards = new CardLayout();
     private final JPanel detailHost = new JPanel(detailCards);
     private final JSpinner dateSpin;
@@ -43,8 +59,13 @@ public class RecruitmentForm extends JFrame {
     private final JTextField placeField = new JTextField();
     private final JTextField jobField = new JTextField();
     private final JTextArea noteArea = new JTextArea(3, 30);
+    private JLabel rejectHint;
+    private JLabel declinedHint;
+    private JLabel acceptedHint;
+    private final JLabel stageLabel = new JLabel();
 
     // ----- Riwayat -----
+    private final Set<String> sentTypes = new HashSet<>();
     private final DefaultTableModel histModel = new DefaultTableModel(new Object[]{"Waktu", "Jenis", "Detail"}, 0) {
         @Override
         public boolean isCellEditable(int r, int c) {
@@ -91,7 +112,7 @@ public class RecruitmentForm extends JFrame {
         header.setOpaque(false);
         JLabel tag = Theme.tag("HR Recruiter");
         JLabel title = Theme.title("Keputusan & Undangan Rekrutmen");
-        JLabel sub = Theme.subtitle("Kirim status shortlist, jadwal wawancara, atau penawaran kerja ke kandidat. "
+        JLabel sub = Theme.subtitle("Kirim jadwal wawancara, penawaran kerja, atau penolakan ke kandidat. "
                 + "Kamu hanya melihat profil yang dijadikan publik oleh pemiliknya.");
         for (JComponent c : new JComponent[]{tag, title, sub}) c.setAlignmentX(Component.LEFT_ALIGNMENT);
         header.add(tag);
@@ -141,29 +162,28 @@ public class RecruitmentForm extends JFrame {
         left.add(detailScroll, BorderLayout.SOUTH);
 
         // ----- Kartu kanan: form keputusan + riwayat -----
-        for (JRadioButton r : new JRadioButton[]{shortlistRadio, interviewRadio, offerRadio}) {
-            r.setOpaque(false);
-            r.setForeground(Theme.INK);
-            r.setFont(Theme.BASE);
-            r.setFocusPainted(false);
+        for (int i = 0; i < TYPES.length; i++) {
+            final String card = TYPES[i];
+            JToggleButton b = Theme.choice(TYPE_LABELS[i]);
+            if (i == 0) b.setSelected(true);
+            b.addActionListener(e -> {
+                detailCards.show(detailHost, card);
+                refreshDecisionState();
+            });
+            decisionGroup.add(b);
+            decisionRadios[i] = b;
         }
-        ButtonGroup group = new ButtonGroup();
-        group.add(shortlistRadio);
-        group.add(interviewRadio);
-        group.add(offerRadio);
-        shortlistRadio.addActionListener(e -> detailCards.show(detailHost, "shortlist"));
-        interviewRadio.addActionListener(e -> detailCards.show(detailHost, "interview"));
-        offerRadio.addActionListener(e -> detailCards.show(detailHost, "offer"));
 
-        JPanel radios = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel radios = new JPanel(new GridLayout(2, 3, 8, 6));
         radios.setOpaque(false);
-        radios.add(shortlistRadio);
-        radios.add(interviewRadio);
-        radios.add(offerRadio);
-
-        JPanel shortlistCard = new JPanel(new BorderLayout());
-        shortlistCard.setOpaque(false);
-        shortlistCard.add(Theme.subtitle("Kandidat ditandai shortlist. Tambahkan catatan jika perlu."), BorderLayout.NORTH);
+        for (JToggleButton b : decisionRadios) radios.add(b);
+        decisionPanel = radios;
+        ruleHint.setForeground(Theme.MUTED);
+        ruleHint.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        JPanel decisionBox = new JPanel(new BorderLayout(0, 2));
+        decisionBox.setOpaque(false);
+        decisionBox.add(radios, BorderLayout.CENTER);
+        decisionBox.add(ruleHint, BorderLayout.SOUTH);
 
         JPanel dateRow = new JPanel(new GridLayout(1, 2, 12, 0));
         dateRow.setOpaque(false);
@@ -173,10 +193,27 @@ public class RecruitmentForm extends JFrame {
 
         JPanel offerCard = Theme.stack(Theme.field("Posisi yang ditawarkan", jobField));
 
+        rejectHint = Theme.subtitle("Kandidat tidak dilanjutkan. Tulis alasan di catatan agar jelas.");
+        JPanel rejectCard = new JPanel(new BorderLayout());
+        rejectCard.setOpaque(false);
+        rejectCard.add(rejectHint, BorderLayout.NORTH);
+
+        declinedHint = Theme.subtitle("Kandidat menolak penawaran kerja. Tulis alasan di catatan jika ada.");
+        JPanel declinedCard = new JPanel(new BorderLayout());
+        declinedCard.setOpaque(false);
+        declinedCard.add(declinedHint, BorderLayout.NORTH);
+
+        acceptedHint = Theme.subtitle("Kandidat menerima penawaran kerja. Proses selesai.");
+        JPanel acceptedCard = new JPanel(new BorderLayout());
+        acceptedCard.setOpaque(false);
+        acceptedCard.add(acceptedHint, BorderLayout.NORTH);
+
         detailHost.setOpaque(false);
-        detailHost.add(shortlistCard, "shortlist");
         detailHost.add(interviewCard, "interview");
         detailHost.add(offerCard, "offer");
+        detailHost.add(rejectCard, "reject");
+        detailHost.add(acceptedCard, "accepted");
+        detailHost.add(declinedCard, "declined");
 
         noteArea.setLineWrap(true);
         noteArea.setWrapStyleWord(true);
@@ -185,18 +222,31 @@ public class RecruitmentForm extends JFrame {
         noteArea.setCaretColor(Theme.INK);
         noteArea.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
 
-        JButton sendBtn = Theme.accent("Kirim Keputusan");
         sendBtn.addActionListener(e -> send());
 
         JScrollPane histScroll = Theme.scroll(histTable, Theme.SURFACE);
+        JButton resetBtn = Theme.ghost("Reset riwayat");
+        resetBtn.setToolTipText("Hapus semua keputusanmu untuk kandidat ini. Setelah itu kandidat bisa diproses dari awal.");
+        resetBtn.addActionListener(e -> resetHistory());
+        JPanel histHead = new JPanel(new BorderLayout(8, 0));
+        histHead.setOpaque(false);
+        histHead.add(Theme.tag("Riwayat keputusanmu untuk kandidat ini"), BorderLayout.CENTER);
+        histHead.add(resetBtn, BorderLayout.EAST);
+        stageLabel.setForeground(Theme.PRIMARY);
+        stageLabel.setFont(Theme.BOLD);
+        stageLabel.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        JPanel histTop = new JPanel(new BorderLayout(0, 2));
+        histTop.setOpaque(false);
+        histTop.add(histHead, BorderLayout.NORTH);
+        histTop.add(stageLabel, BorderLayout.SOUTH);
         JPanel history = new JPanel(new BorderLayout(0, 6));
         history.setOpaque(false);
-        history.add(Theme.tag("Riwayat keputusanmu untuk kandidat ini"), BorderLayout.NORTH);
+        history.add(histTop, BorderLayout.NORTH);
         history.add(histScroll, BorderLayout.CENTER);
 
         JPanel right = Theme.card();
         right.add(Theme.stack(
-                Theme.field("Jenis keputusan", radios),
+                Theme.field("Jenis keputusan", decisionBox),
                 detailHost,
                 Theme.field("Catatan (opsional)", Theme.scroll(noteArea, Theme.SURFACE)),
                 sendBtn), BorderLayout.NORTH);
@@ -287,35 +337,184 @@ public class RecruitmentForm extends JFrame {
     // ---------- Riwayat ----------
     private void loadHistory() {
         histModel.setRowCount(0);
+        sentTypes.clear();
         Integer id = selectedCandidate();
-        if (id == null) return;
-        String sql = "SELECT created_at, type, job_title, interview_at, mode, location "
-                + "FROM recruitment_actions WHERE hr_id = ? AND candidate_id = ? ORDER BY created_at DESC, id DESC";
-        try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, Db.userId);
-            ps.setInt(2, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String type = rs.getString(2);
-                    String detail = "-";
-                    if ("interview".equals(type)) {
-                        detail = FMT.format(rs.getTimestamp(4).toLocalDateTime()) + " \u00B7 "
-                                + ("online".equals(rs.getString(5)) ? "Online" : "Offline") + " \u00B7 " + rs.getString(6);
-                    } else if ("offer".equals(type)) {
-                        detail = rs.getString(3);
+        if (id != null) {
+            // Tahap 1: kumpulkan semua jenis dulu, karena keterangan "tidak lolos" butuh
+            // tahu tahap sebelumnya padahal baris dibaca dari yang terbaru.
+            List<Object[]> rows = new ArrayList<>();
+            String sql = "SELECT created_at, type, job_title, interview_at, mode, location "
+                    + "FROM recruitment_actions WHERE hr_id = ? AND candidate_id = ? ORDER BY created_at DESC, id DESC";
+            try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setInt(1, Db.userId);
+                ps.setInt(2, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String type = rs.getString(2);
+                        sentTypes.add(type);
+                        rows.add(new Object[]{rs.getTimestamp(1), type,
+                                rs.getString(3), rs.getTimestamp(4), rs.getString(5), rs.getString(6)});
                     }
-                    histModel.addRow(new Object[]{FMT.format(rs.getTimestamp(1).toLocalDateTime()), typeLabel(type), detail});
                 }
+            } catch (Exception ex) {
+                error(ex);
             }
-        } catch (Exception ex) {
-            error(ex);
+            // Tahap 2: susun baris tabel dengan tahap penolakan yang sudah lengkap.
+            for (Object[] r : rows) {
+                String type = (String) r[1];
+                String detail = "-";
+                if ("interview".equals(type)) {
+                    detail = FMT.format(((Timestamp) r[3]).toLocalDateTime()) + " \u00B7 "
+                            + ("online".equals(r[4]) ? "Online" : "Offline") + " \u00B7 " + r[5];
+                } else if ("offer".equals(type)) {
+                    detail = (String) r[2];
+                } else if ("reject".equals(type)) {
+                    detail = "Ditolak " + rejectStage();
+                } else if ("declined".equals(type)) {
+                    detail = "Ditolak kandidat setelah penawaran kerja";
+                } else if ("accepted".equals(type)) {
+                    detail = "Diterima kandidat setelah penawaran kerja";
+                }
+                histModel.addRow(new Object[]{FMT.format(((Timestamp) r[0]).toLocalDateTime()), typeLabel(type), detail});
+            }
         }
+        refreshDecisionState();
+    }
+
+    // Keterangan "tidak lolos" mengikuti tahap terakhir yang sudah dilalui kandidat ini:
+    // sesudah wawancara -> "saat wawancara", sesudah shortlist -> "saat shortlist" (data lama),
+    // belum pernah ada keputusan -> "saat seleksi awal".
+    private String rejectStage() {
+        if (sentTypes.contains("interview")) return "saat wawancara";
+        if (sentTypes.contains("shortlist")) return "saat shortlist";
+        return "saat seleksi awal";
+    }
+
+    // Baris status tahap kandidat terpilih, ditampilkan di atas riwayat.
+    private String stageText() {
+        if (selectedCandidate() == null) return "Tahap sekarang: pilih kandidat dulu.";
+        if (sentTypes.isEmpty()) return "Tahap sekarang: belum ada keputusan — mulai dari Wawancara.";
+        if (sentTypes.contains("accepted")) return "Selesai: kandidat menerima tawaran.";
+        if (sentTypes.contains("declined")) return "Selesai: kandidat menolak tawaran.";
+        if (sentTypes.contains("reject")) {
+            return "Selesai: tidak lolos " + rejectStage() + ". Tidak ada keputusan lanjutan.";
+        }
+        if (sentTypes.contains("offer")) {
+            return "Tahap sekarang: penawaran kerja terkirim — berikutnya Menerima atau Menolak tawaran.";
+        }
+        if (sentTypes.contains("interview")) {
+            return "Tahap sekarang: wawancara terkirim — berikutnya Penawaran kerja atau Tidak lolos.";
+        }
+        return "Tahap sekarang: shortlist terkirim (data lama) — berikutnya Wawancara, Penawaran kerja, "
+                + "atau Tidak lolos.";
+    }
+
+    // Jenis keputusan yang sudah pernah dikirim ke kandidat terpilih: tombolnya dimatikan.
+    private void refreshDecisionState() {
+        boolean hasCandidate = selectedCandidate() != null;
+        rejectHint.setText("Kandidat tidak dilanjutkan; keterangannya akan tercatat “Ditolak "
+                + rejectStage() + "”. Tulis alasan di catatan agar jelas.");
+        declinedHint.setText(sentTypes.contains("offer")
+                ? "Kandidat menolak penawaran kerja. Tulis alasan di catatan jika ada."
+                : "Hanya bisa dipakai setelah Penawaran kerja terkirim.");
+        acceptedHint.setText(sentTypes.contains("offer")
+                ? "Kandidat menerima penawaran kerja. Proses selesai."
+                : "Hanya bisa dipakai setelah Penawaran kerja terkirim.");
+        stageLabel.setText(stageText());
+        // Menerima/Menolak tawaran baru muncul setelah penawaran kerja terkirim.
+        boolean offerSent = sentTypes.contains("offer");
+        if (!offerSent && (decisionRadios[ACCEPTED_IDX].isSelected()
+                || decisionRadios[DECLINED_IDX].isSelected())) {
+            decisionRadios[OFFER_IDX].setSelected(true);
+            detailCards.show(detailHost, "offer");
+        }
+        decisionRadios[ACCEPTED_IDX].setVisible(offerSent);
+        decisionRadios[DECLINED_IDX].setVisible(offerSent);
+        decisionPanel.setLayout(new GridLayout(0, offerSent ? 2 : 3, 8, 6));
+        decisionPanel.revalidate();
+        decisionPanel.repaint();
+
+        int firstEnabled = -1;
+        for (int i = 0; i < TYPES.length; i++) {
+            String blocker = blockedBy(i);
+            JToggleButton b = decisionRadios[i];
+            b.setEnabled(blocker == null);
+            String suffix = "";
+            if (blocker != null) {
+                suffix = blocker.equals(TYPES[i]) ? " · sudah dikirim"
+                        : isFinal(blocker) ? " · proses selesai"
+                        : " · perlu " + labelOf(blocker) + " dulu";
+            }
+            b.setText(TYPE_LABELS[i] + suffix);
+            if (blocker == null && firstEnabled < 0) firstEnabled = i;
+        }
+        sendBtn.setEnabled(hasCandidate && firstEnabled >= 0);
+        sendBtn.setToolTipText(firstEnabled < 0
+                ? "Tidak ada jenis keputusan yang bisa dikirim ke kandidat ini."
+                : null);
+        if (firstEnabled < 0) return;
+        // Jangan biarkan pilihan tertinggal di tombol yang mati.
+        if (!decisionRadios[firstEnabled].isSelected() && !anyEnabledSelected()) {
+            decisionRadios[firstEnabled].setSelected(true);
+        }
+        for (int i = 0; i < TYPES.length; i++) {
+            if (decisionRadios[i].isSelected()) {
+                detailCards.show(detailHost, TYPES[i]);
+                return;
+            }
+        }
+    }
+
+    private boolean anyEnabledSelected() {
+        for (int i = 0; i < TYPES.length; i++) {
+            if (decisionRadios[i].isSelected() && decisionRadios[i].isEnabled()) return true;
+        }
+        return false;
+    }
+
+    // Jenis yang membuat pilihan ke-i tidak boleh dikirim, atau null kalau boleh.
+    // - Jenis itu sendiri sudah terkirim -> jenis itu sendiri.
+    // - reject (HR menolak), accepted & declined (hasil tawaran) sama-sama titik akhir.
+    // - offer butuh interview; reject tak boleh sesudah offer; accepted/declined butuh offer
+    //   dan saling menutup (satu hasil tawaran saja).
+    private String blockedBy(int i) {
+        String t = TYPES[i];
+        if (sentTypes.contains(t)) return t;
+        if (sentTypes.contains("reject")) return "reject";
+        if (sentTypes.contains("accepted")) return "accepted";
+        if (sentTypes.contains("declined")) return "declined";
+        if ("offer".equals(t) && !sentTypes.contains("interview")) return "interview";
+        if ("reject".equals(t) && sentTypes.contains("offer")) return "offer";
+        if (("accepted".equals(t) || "declined".equals(t)) && !sentTypes.contains("offer")) return "offer";
+        return null;
+    }
+
+    private static boolean isFinal(String type) {
+        return "reject".equals(type) || "accepted".equals(type) || "declined".equals(type);
+    }
+
+    private static String labelOf(String type) {
+        for (int i = 0; i < TYPES.length; i++) {
+            if (TYPES[i].equals(type)) return TYPE_LABELS[i];
+        }
+        return type;
+    }
+
+    // Radio yang terpilih saat ini; tombol mati tidak mungkin terpilih (dijaga refreshDecisionState).
+    private int selectedDecisionIndex() {
+        for (int i = 0; i < TYPES.length; i++) {
+            if (decisionRadios[i].isSelected()) return i;
+        }
+        return 0;
     }
 
     private static String typeLabel(String type) {
         return switch (type) {
             case "shortlist" -> "Shortlist";
             case "interview" -> "Undangan wawancara";
+            case "reject" -> "Tidak lolos";
+            case "declined" -> "Menolak tawaran";
+            case "accepted" -> "Menerima tawaran";
             default -> "Penawaran kerja";
         };
     }
@@ -333,12 +532,21 @@ public class RecruitmentForm extends JFrame {
             return;
         }
 
-        String type;
+        int idx = selectedDecisionIndex();
+        String type = TYPES[idx];
+        String blocked = blockedBy(idx);
+        if (blocked != null) {
+            warn(blocked.equals(type)
+                    ? typeLabel(type) + " sudah pernah dikirim ke kandidat ini."
+                    : labelOf(blocked) + " sudah pernah dikirim ke kandidat ini, jadi "
+                      + labelOf(type) + " tidak bisa dikirim lagi.");
+            loadHistory();
+            return;
+        }
         String jobTitle = null, mode = null, place = null;
         Timestamp when = null;
 
-        if (interviewRadio.isSelected()) {
-            type = "interview";
+        if ("interview".equals(type)) {
             Date d = (Date) dateSpin.getValue();
             if (!d.after(new Date())) {
                 warn("Jadwal wawancara harus di masa depan.");
@@ -356,24 +564,43 @@ public class RecruitmentForm extends JFrame {
                 warn("Link wawancara online harus diawali http:// atau https://.");
                 return;
             }
-        } else if (offerRadio.isSelected()) {
-            type = "offer";
+        } else if ("offer".equals(type)) {
             jobTitle = jobField.getText().trim();
             if (jobTitle.isEmpty() || jobTitle.length() > 150) {
                 warn("Posisi yang ditawarkan wajib diisi (maksimal 150 karakter).");
                 return;
             }
-        } else {
-            type = "shortlist";
         }
 
-        // Cek "profil masih publik" dan simpan dalam SATU perintah, supaya tidak ada celah waktu
-        // antara memeriksa dan menyimpan. 0 baris = profil sudah tidak publik.
+        // Cek di satu perintah: profil publik + jenis belum pernah dikirim + proses belum selesai
+        // (reject/accepted/declined) + urutan (offer butuh interview; reject tak sesudah offer;
+        // accepted/declined butuh offer dan saling menutup). 0 baris = ditolak.
+        String own = " AND NOT EXISTS (SELECT 1 FROM recruitment_actions ra "
+                + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id AND ra.type = ?::varchar)";
+        String finished = " AND NOT EXISTS (SELECT 1 FROM recruitment_actions ra "
+                + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id "
+                + "AND ra.type IN ('reject', 'accepted', 'declined'))";
+        String extra = "";
+        if ("offer".equals(type)) {
+            extra = " AND EXISTS (SELECT 1 FROM recruitment_actions ra "
+                    + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id AND ra.type = 'interview')";
+        } else if ("reject".equals(type)) {
+            extra = " AND NOT EXISTS (SELECT 1 FROM recruitment_actions ra "
+                    + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id AND ra.type = 'offer')";
+        } else if ("accepted".equals(type) || "declined".equals(type)) {
+            // Satu hasil tawaran saja: butuh offer, dan yang lain belum ada.
+            extra = " AND EXISTS (SELECT 1 FROM recruitment_actions ra "
+                    + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id AND ra.type = 'offer')"
+                    + " AND NOT EXISTS (SELECT 1 FROM recruitment_actions ra "
+                    + "WHERE ra.hr_id = ?::int AND ra.candidate_id = u.id "
+                    + "AND ra.type IN ('accepted', 'declined'))";
+        }
         String sql = "INSERT INTO recruitment_actions "
                 + "(hr_id, candidate_id, type, job_title, interview_at, mode, location, note) "
                 + "SELECT ?::int, u.id, ?::varchar, ?::varchar, ?::timestamp, ?::varchar, ?::varchar, ?::varchar "
                 + "FROM users u JOIN student_profiles p ON p.user_id = u.id "
-                + "WHERE u.id = ?::int AND u.role = 'student' AND p.is_public";
+                + "WHERE u.id = ?::int AND u.role = 'student' AND p.is_public"
+                + own + finished + extra;
         int inserted;
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, Db.userId);
@@ -384,6 +611,14 @@ public class RecruitmentForm extends JFrame {
             ps.setString(6, place);
             ps.setString(7, note.isEmpty() ? null : note);
             ps.setInt(8, candidate);
+            ps.setInt(9, Db.userId);
+            ps.setString(10, type);
+            ps.setInt(11, Db.userId);
+            if (!extra.isEmpty()) {
+                ps.setInt(12, Db.userId);
+                // accepted/declined punya dua syarat NOT EXISTS hasil tawaran -> param ke-13.
+                if ("accepted".equals(type) || "declined".equals(type)) ps.setInt(13, Db.userId);
+            }
             inserted = ps.executeUpdate();
         } catch (Exception ex) {
             error(ex);
@@ -391,7 +626,9 @@ public class RecruitmentForm extends JFrame {
         }
 
         if (inserted == 0) {
-            warn("Profil kandidat sudah tidak publik, keputusan tidak dikirim.");
+            warn("Keputusan tidak terkirim: profil kandidat sudah tidak publik, jenis ini sudah "
+                    + "pernah dikirim, proses sudah selesai, atau urutannya tidak sesuai "
+                    + "(offer butuh wawancara; menolak tawaran butuh offer).");
             loadCandidates();
             return;
         }
@@ -400,6 +637,40 @@ public class RecruitmentForm extends JFrame {
         noteArea.setText("");
         placeField.setText("");
         jobField.setText("");
+        loadHistory();
+    }
+
+    // Hapus semua keputusan HR ini untuk kandidat terpilih. Tidak bisa dibatalkan -> konfirmasi dulu.
+    private void resetHistory() {
+        Integer candidate = selectedCandidate();
+        if (candidate == null) {
+            warn("Pilih kandidat dulu.");
+            return;
+        }
+        int rows = histModel.getRowCount();
+        if (rows == 0) {
+            warn("Riwayat kandidat ini sudah kosong.");
+            return;
+        }
+        String name = (String) candModel.getValueAt(candTable.convertRowIndexToModel(candTable.getSelectedRow()), 1);
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Hapus " + rows + " keputusan untuk " + name + "?\n"
+                        + "Semua tahap yang sudah tercatat akan hilang dan kandidat bisa diproses dari awal. "
+                        + "Tindakan ini tidak bisa dibatalkan.",
+                "Reset riwayat", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.YES_OPTION) return;
+
+        try (Connection c = Db.get();
+             PreparedStatement ps = c.prepareStatement(
+                     "DELETE FROM recruitment_actions WHERE hr_id = ? AND candidate_id = ?")) {
+            ps.setInt(1, Db.userId);
+            ps.setInt(2, candidate);
+            ps.executeUpdate();
+        } catch (Exception ex) {
+            error(ex);
+            return;
+        }
+        noteArea.setText("");
         loadHistory();
     }
 

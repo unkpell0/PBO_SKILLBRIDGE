@@ -1,48 +1,82 @@
+package src.main.java;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
+import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.text.ParseException;
-import java.awt.*;
-import java.sql.*;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 public class ProfilForm extends JFrame {
+
+    // ===== Konstanta =====
     private static final int CAMPUS_MAX = 150;
     private static final int MAJOR_MAX = 100;
     private static final int CITY_MAX = 100;
     private static final int BIO_MAX = 300;
-    private static final Pattern PHONE = Pattern.compile("^[0-9+\\-\\s()]{8,20}$");
+    private static final Pattern PHONE = Pattern.compile("^(?:\\+628|08)[0-9]{8,11}$");
 
+    // ===== Komponen Form =====
     private final JTextField campusField = new JTextField();
     private final JLabel campusFeedback = Theme.validationLabel();
+
     private final JTextField majorField = new JTextField();
     private final JLabel majorFeedback = Theme.validationLabel();
+
     private final JSpinner semesterSpin = new JSpinner(new SpinnerNumberModel(1, 1, 9, 1));
+    private final JFormattedTextField semesterField = ((JSpinner.DefaultEditor) semesterSpin.getEditor())
+            .getTextField();
     private final JLabel semesterFeedback = Theme.validationLabel();
+
     private final JTextField cityField = new JTextField();
     private final JLabel cityFeedback = Theme.validationLabel();
+
     private final JTextField phoneField = new JTextField();
     private final JTextArea phoneFeedback = new JTextArea(2, 1);
+
     private final JTextArea bioArea = new JTextArea(4, 30);
     private final JLabel bioCount = Theme.subtitle("0/" + BIO_MAX);
     private final JLabel bioFeedback = Theme.validationLabel();
     private final JCheckBox publicBox = new JCheckBox("Tampilkan profil saya ke HR (publik)");
+
     private final Set<JTextComponent> touchedInputs = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    // ===== Constructor =====
     public ProfilForm() {
         super("SkillBridge - Edit Profil");
+        initWindow();
+        setupInputs();
+        bindEvents();
+        buildLayout();
+        load();
+    }
+
+    // ===== 1. Setup Window & Komponen =====
+    private void initWindow() {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(860, 700);
         setLocationRelativeTo(null);
         getContentPane().setBackground(Theme.BG);
+    }
 
-        for (JTextField f : new JTextField[]{campusField, majorField, cityField, phoneField}) Theme.input(f);
+    private void setupInputs() {
+        for (JTextField field : new JTextField[] { campusField, majorField, cityField, phoneField }) {
+            Theme.input(field);
+        }
+        restrictPhoneInput();
+
         phoneFeedback.setEditable(false);
         phoneFeedback.setFocusable(false);
         phoneFeedback.setLineWrap(true);
@@ -53,25 +87,16 @@ public class ProfilForm extends JFrame {
         phoneFeedback.setBorder(BorderFactory.createEmptyBorder());
         phoneFeedback.setPreferredSize(new Dimension(1, 30));
         phoneFeedback.setMinimumSize(new Dimension(0, 30));
-        semesterFeedback.setPreferredSize(new Dimension(1, 30));
-        semesterFeedback.setMinimumSize(new Dimension(0, 30));
-        semesterFeedback.setVerticalAlignment(SwingConstants.TOP);
-        cityFeedback.setPreferredSize(new Dimension(1, 30));
-        cityFeedback.setMinimumSize(new Dimension(0, 30));
-        cityFeedback.setVerticalAlignment(SwingConstants.TOP);
+
+        for (JLabel feedback : new JLabel[] { semesterFeedback, cityFeedback }) {
+            feedback.setPreferredSize(new Dimension(1, 30));
+            feedback.setMinimumSize(new Dimension(0, 30));
+            feedback.setVerticalAlignment(SwingConstants.TOP);
+        }
+
         semesterSpin.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
         semesterSpin.setPreferredSize(new Dimension(80, 32));
-        JFormattedTextField semesterText = ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField();
-        semesterText.setFocusLostBehavior(JFormattedTextField.PERSIST);
-        watchInput(campusField, this::updateCampusFeedback);
-        watchInput(majorField, this::updateMajorFeedback);
-        watchInput(cityField, this::updateCityFeedback);
-        watchInput(semesterText, this::updateSemesterFeedback);
-        watchInput(phoneField, this::updatePhoneFeedback);
-        semesterSpin.addChangeListener(e -> {
-            touchedInputs.add(semesterText);
-            updateSemesterFeedback();
-        });
+        semesterField.setFocusLostBehavior(JFormattedTextField.PERSIST);
 
         bioArea.setLineWrap(true);
         bioArea.setWrapStyleWord(true);
@@ -79,41 +104,50 @@ public class ProfilForm extends JFrame {
         bioArea.setForeground(Theme.INK);
         bioArea.setCaretColor(Theme.INK);
         bioArea.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        bioArea.getDocument().addDocumentListener(new DocumentListener() {
-            private void changed() {
-                touchedInputs.add(bioArea);
-                updateCount();
-            }
+    }
 
-            public void insertUpdate(DocumentEvent e) {
-                changed();
-            }
+    private void bindEvents() {
+        watchInput(campusField, this::updateCampusFeedback);
+        watchInput(majorField, this::updateMajorFeedback);
+        watchInput(cityField, this::updateCityFeedback);
+        watchInput(semesterField, this::updateSemesterFeedback);
+        watchInput(phoneField, this::updatePhoneFeedback);
+        watchInput(bioArea, this::updateCount);
 
-            public void removeUpdate(DocumentEvent e) {
-                changed();
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                changed();
-            }
+        semesterSpin.addChangeListener(e -> {
+            touchedInputs.add(semesterField);
+            updateSemesterFeedback();
         });
-        bioArea.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusLost(FocusEvent e) {
-                touchedInputs.add(bioArea);
-                updateCount();
-            }
-        });
+    }
 
-        // ----- Judul + banner -----
+    // ===== 2. Layout UI =====
+    private void buildLayout() {
+        JPanel body = new JPanel(new BorderLayout(0, 16));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        body.add(buildHeader(), BorderLayout.NORTH);
+        body.add(buildFormCard(), BorderLayout.CENTER);
+        body.add(buildButtons(), BorderLayout.SOUTH);
+
+        setLayout(new BorderLayout());
+        add(Theme.topBar(this, 2), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
+    }
+
+    private JPanel buildHeader() {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
+
         JLabel tag = Theme.tag("Mahasiswa");
         JLabel title = Theme.title("Edit Profil");
         JLabel sub = Theme.subtitle("Biodata akademik, domisili, kontak, dan bio singkatmu.");
         JPanel banner = Theme.banner("Lengkapi biodata agar profilmu mudah dipahami saat dilihat HR.");
-        for (JComponent c : new JComponent[]{tag, title, sub, banner}) c.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        for (JComponent c : new JComponent[] { tag, title, sub, banner }) {
+            c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
+
         header.add(tag);
         header.add(Box.createVerticalStrut(4));
         header.add(title);
@@ -121,18 +155,10 @@ public class ProfilForm extends JFrame {
         header.add(sub);
         header.add(Box.createVerticalStrut(12));
         header.add(banner);
+        return header;
+    }
 
-        // ----- Kartu isian (grid 6 kolom) -----
-        JPanel bioHead = new JPanel(new BorderLayout());
-        bioHead.setOpaque(false);
-        bioHead.add(Theme.tag("Bio singkat"), BorderLayout.WEST);
-        bioHead.add(bioCount, BorderLayout.EAST);
-        JPanel bioPanel = new JPanel(new BorderLayout(0, 6));
-        bioPanel.setOpaque(false);
-        bioPanel.add(bioHead, BorderLayout.NORTH);
-        bioPanel.add(Theme.scroll(bioArea, Theme.SURFACE), BorderLayout.CENTER);
-        bioPanel.add(bioFeedback, BorderLayout.SOUTH);
-
+    private JPanel buildFormCard() {
         JPanel academicRow = new JPanel(new GridLayout(1, 2, 18, 0));
         academicRow.setOpaque(false);
         academicRow.add(Theme.field("Kampus", campusField, campusFeedback));
@@ -148,58 +174,55 @@ public class ProfilForm extends JFrame {
         contactRow.add(Theme.field("Domisili", cityField, cityFeedback));
         contactRow.add(Theme.field("Kontak (No. HP)", phoneField, phoneFeedback));
 
+        JPanel bioHead = new JPanel(new BorderLayout());
+        bioHead.setOpaque(false);
+        bioHead.add(Theme.tag("Bio singkat"), BorderLayout.WEST);
+        bioHead.add(bioCount, BorderLayout.EAST);
+
+        JPanel bioPanel = new JPanel(new BorderLayout(0, 6));
+        bioPanel.setOpaque(false);
+        bioPanel.add(bioHead, BorderLayout.NORTH);
+        bioPanel.add(Theme.scroll(bioArea, Theme.SURFACE), BorderLayout.CENTER);
+        bioPanel.add(bioFeedback, BorderLayout.SOUTH);
+
         JPanel grid = new JPanel(new GridBagLayout());
         grid.setOpaque(false);
         addRow(grid, academicRow, 0, 16);
         addRow(grid, contactRow, 1, 16);
-        publicBox.setOpaque(false);
-        publicBox.setFont(Theme.BASE);
-        publicBox.setForeground(Theme.INK);
-        addRow(grid, bioPanel, 2, 8);
-        addRow(grid, publicBox, 3, 0);
+        addRow(grid, bioPanel, 2, 0);
 
         JPanel card = Theme.card();
         card.add(grid, BorderLayout.NORTH);
-
-        // ----- Tombol -----
-        JButton saveBtn = Theme.accent("Simpan Profil");
-        saveBtn.addActionListener(e -> save());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttons.setOpaque(false);
-        buttons.add(saveBtn);
-
-        JPanel body = new JPanel(new BorderLayout(0, 16));
-        body.setOpaque(false);
-        body.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-        body.add(header, BorderLayout.NORTH);
-        body.add(card, BorderLayout.CENTER);
-        body.add(buttons, BorderLayout.SOUTH);
-
-        setLayout(new BorderLayout());
-        add(Theme.topBar(this, 2), BorderLayout.NORTH);
-        add(body, BorderLayout.CENTER);
-
-        load();
+        return card;
     }
 
-    private static void addRow(JPanel p, JComponent c, int y, int bottomGap) {
+    private JPanel buildButtons() {
+        publicBox.setOpaque(false);
+        publicBox.setForeground(Theme.INK);
+        publicBox.setFont(Theme.BASE);
+        publicBox.setFocusPainted(false);
+
+        JButton saveBtn = Theme.accent("Simpan Profil");
+        saveBtn.addActionListener(e -> save());
+
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.setOpaque(false);
+        buttons.add(publicBox, BorderLayout.WEST);
+        buttons.add(saveBtn, BorderLayout.EAST);
+        return buttons;
+    }
+
+    private static void addRow(JPanel panel, JComponent component, int y, int bottomGap) {
         GridBagConstraints g = new GridBagConstraints();
         g.gridx = 0;
         g.gridy = y;
         g.weightx = 1;
         g.fill = GridBagConstraints.HORIZONTAL;
         g.insets = new Insets(0, 0, bottomGap, 0);
-        p.add(c, g);
+        panel.add(component, g);
     }
 
-    private void updateCount() {
-        int n = bioArea.getText().length();
-        bioCount.setText(n + "/" + BIO_MAX);
-        bioCount.setForeground(n > BIO_MAX ? Theme.ACCENT_DARK : Theme.MUTED);
-        String message = n > BIO_MAX ? "Bio maksimal " + BIO_MAX + " karakter." : "";
-        bioFeedback.setText(message.isEmpty() ? " " : message);
-    }
-
+    // ===== 3. Validasi & Feedback =====
     private void updateCampusFeedback() {
         String campus = campusField.getText().trim();
         String message = "";
@@ -237,15 +260,15 @@ public class ProfilForm extends JFrame {
     private void updatePhoneFeedback() {
         String phone = phoneField.getText().trim();
         String message = touchedInputs.contains(phoneField) && !phone.isEmpty() && !PHONE.matcher(phone).matches()
-                ? "Nomor HP: 8-20 karakter (angka, spasi, +, -, atau kurung)."
+                ? "Nomor HP harus diawali +628 atau 08 (10-13 digit)."
                 : "";
         phoneFeedback.setText(message);
     }
 
     private void updateSemesterFeedback() {
-        String text = ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField().getText().trim();
+        String text = semesterField.getText().trim();
         String message = "";
-        if (touchedInputs.contains(((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField())) {
+        if (touchedInputs.contains(semesterField)) {
             try {
                 int semester = Integer.parseInt(text);
                 if (semester < 1 || semester > 9) {
@@ -258,16 +281,64 @@ public class ProfilForm extends JFrame {
         semesterFeedback.setText(message.isEmpty() ? " " : message);
     }
 
+    private void updateCount() {
+        int n = bioArea.getText().length();
+        bioCount.setText(n + "/" + BIO_MAX);
+        bioCount.setForeground(n > BIO_MAX ? Theme.ACCENT_DARK : Theme.MUTED);
+        String message = n > BIO_MAX ? "Bio maksimal " + BIO_MAX + " karakter." : "";
+        bioFeedback.setText(message.isEmpty() ? " " : message);
+    }
+
     private boolean isSemesterInputValid() {
-        String text = ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField().getText().trim();
         try {
-            int semester = Integer.parseInt(text);
+            int semester = Integer.parseInt(semesterField.getText().trim());
             return semester >= 1 && semester <= 9;
         } catch (NumberFormatException ex) {
             return false;
         }
     }
 
+    private boolean validateForm(String campus, String major, String city, String phone, String bio) {
+        touch(campusField, majorField, cityField, semesterField, phoneField, bioArea);
+        updateCampusFeedback();
+        updateMajorFeedback();
+        updateCityFeedback();
+        updatePhoneFeedback();
+        updateSemesterFeedback();
+        updateCount();
+
+        boolean valid = !campus.isEmpty()
+                && !major.isEmpty()
+                && campus.length() <= CAMPUS_MAX
+                && major.length() <= MAJOR_MAX
+                && city.length() <= CITY_MAX
+                && (phone.isEmpty() || PHONE.matcher(phone).matches())
+                && isSemesterInputValid()
+                && bio.length() <= BIO_MAX;
+
+        if (!valid) {
+            focusFirstInvalidField(campus, major, city, phone, bio);
+        }
+        return valid;
+    }
+
+    private void focusFirstInvalidField(String campus, String major, String city, String phone, String bio) {
+        if (campus.isEmpty() || campus.length() > CAMPUS_MAX) {
+            campusField.requestFocusInWindow();
+        } else if (major.isEmpty() || major.length() > MAJOR_MAX) {
+            majorField.requestFocusInWindow();
+        } else if (city.length() > CITY_MAX) {
+            cityField.requestFocusInWindow();
+        } else if (!phone.isEmpty() && !PHONE.matcher(phone).matches()) {
+            phoneField.requestFocusInWindow();
+        } else if (!isSemesterInputValid()) {
+            semesterField.requestFocusInWindow();
+        } else if (bio.length() > BIO_MAX) {
+            bioArea.requestFocusInWindow();
+        }
+    }
+
+    // ===== 4. Database =====
     private void load() {
         String sql = "SELECT campus, major, semester, city, phone, bio, is_public FROM student_profiles WHERE user_id = ?";
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -276,6 +347,7 @@ public class ProfilForm extends JFrame {
                 if (rs.next()) {
                     campusField.setText(nz(rs.getString(1)));
                     majorField.setText(nz(rs.getString(2)));
+
                     int sem = rs.getInt(3);
                     if (!rs.wasNull()) {
                         semesterSpin.setValue(Math.min(Math.max(sem, 1), 9));
@@ -283,8 +355,9 @@ public class ProfilForm extends JFrame {
                             semesterFeedback.setText("Semester tersimpan melebihi batas 9; ditampilkan sebagai 9.");
                         }
                     }
+
                     cityField.setText(nz(rs.getString(4)));
-                    phoneField.setText(nz(rs.getString(5)));
+                    phoneField.setText(sanitizePhone(nz(rs.getString(5))));
                     bioArea.setText(nz(rs.getString(6)));
                     publicBox.setSelected(rs.getBoolean(7));
                 }
@@ -301,20 +374,7 @@ public class ProfilForm extends JFrame {
         String phone = phoneField.getText().trim();
         String bio = bioArea.getText();
 
-        touch(campusField, majorField, cityField, ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField(),
-                phoneField, bioArea);
-        updateCampusFeedback();
-        updateMajorFeedback();
-        updateCityFeedback();
-        updatePhoneFeedback();
-        updateSemesterFeedback();
-        updateCount();
-        boolean valid = !campus.isEmpty() && !major.isEmpty()
-                && campus.length() <= CAMPUS_MAX && major.length() <= MAJOR_MAX && city.length() <= CITY_MAX
-                && (phone.isEmpty() || PHONE.matcher(phone).matches())
-                && isSemesterInputValid() && bio.length() <= BIO_MAX;
-        if (!valid) {
-            focusFirstInvalidField(campus, major, city, phone, bio);
+        if (!validateForm(campus, major, city, phone, bio)) {
             return;
         }
 
@@ -322,15 +382,16 @@ public class ProfilForm extends JFrame {
             semesterSpin.commitEdit();
         } catch (ParseException ex) {
             semesterFeedback.setText("Masukkan semester antara 1 dan 9.");
-            ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField().requestFocusInWindow();
+            semesterField.requestFocusInWindow();
             return;
         }
 
         String sql = "INSERT INTO student_profiles (user_id, campus, major, semester, city, phone, bio, is_public) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT (user_id) DO UPDATE SET campus = EXCLUDED.campus, major = EXCLUDED.major, "
-                + "semester = EXCLUDED.semester, city = EXCLUDED.city, phone = EXCLUDED.phone, bio = EXCLUDED.bio, "
-                + "is_public = EXCLUDED.is_public";
+                + "semester = EXCLUDED.semester, city = EXCLUDED.city, phone = EXCLUDED.phone, "
+                + "bio = EXCLUDED.bio, is_public = EXCLUDED.is_public";
+
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, Db.userId);
             ps.setString(2, campus);
@@ -347,12 +408,33 @@ public class ProfilForm extends JFrame {
         }
     }
 
-    private static String nz(String s) {
-        return s == null ? "" : s;
-    }
+    // ===== 5. Helper =====
+    private void restrictPhoneInput() {
+        ((AbstractDocument) phoneField.getDocument()).setDocumentFilter(new DocumentFilter() {
+            private boolean isValidPhoneInput(FilterBypass fb, int offset, int length, String text)
+                    throws BadLocationException {
+                String current = fb.getDocument().getText(0, fb.getDocument().getLength());
+                StringBuilder next = new StringBuilder(current);
+                next.replace(offset, offset + length, text == null ? "" : text);
+                return next.toString().matches("^\\+?[0-9]*$");
+            }
 
-    private static String blankToNull(String s) {
-        return s == null || s.trim().isEmpty() ? null : s.trim();
+            @Override
+            public void insertString(FilterBypass fb, int offset, String text, AttributeSet attributes)
+                    throws BadLocationException {
+                if (isValidPhoneInput(fb, offset, 0, text)) {
+                    super.insertString(fb, offset, text, attributes);
+                }
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attributes)
+                    throws BadLocationException {
+                if (isValidPhoneInput(fb, offset, length, text)) {
+                    super.replace(fb, offset, length, text, attributes);
+                }
+            }
+        });
     }
 
     private void watchInput(JTextComponent input, Runnable update) {
@@ -388,24 +470,20 @@ public class ProfilForm extends JFrame {
         Collections.addAll(touchedInputs, inputs);
     }
 
-    private void focusFirstInvalidField(String campus, String major, String city, String phone, String bio) {
-        if (campus.isEmpty()) {
-            campusField.requestFocusInWindow();
-        } else if (major.isEmpty()) {
-            majorField.requestFocusInWindow();
-        } else if (campus.length() > CAMPUS_MAX) {
-            campusField.requestFocusInWindow();
-        } else if (major.length() > MAJOR_MAX) {
-            majorField.requestFocusInWindow();
-        } else if (city.length() > CITY_MAX) {
-            cityField.requestFocusInWindow();
-        } else if (!phone.isEmpty() && !PHONE.matcher(phone).matches()) {
-            phoneField.requestFocusInWindow();
-        } else if (!isSemesterInputValid()) {
-            ((JSpinner.DefaultEditor) semesterSpin.getEditor()).getTextField().requestFocusInWindow();
-        } else if (bio.length() > BIO_MAX) {
-            bioArea.requestFocusInWindow();
+    private static String sanitizePhone(String value) {
+        String cleaned = value.replaceAll("[^0-9+]", "");
+        if (cleaned.startsWith("+")) {
+            return "+" + cleaned.substring(1).replace("+", "");
         }
+        return cleaned.replace("+", "");
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.trim().isEmpty() ? null : s.trim();
     }
 
     private void error(Exception ex) {

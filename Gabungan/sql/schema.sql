@@ -1,9 +1,9 @@
 -- Database SkillBridge (Registrasi/Login, Profil, Keahlian, Bukti, Master Data, Rekrutmen)
 -- Cara pakai:
 --   createdb -U postgres skillbridge
---   psql -U postgres -d skillbridge -f schema.sql
+--   psql -U postgres -d skillbridge -f sql/schema.sql
 -- PERHATIAN: file ini menghapus dan membuat ulang semua tabel.
--- Kalau database sudah berisi data, pakai migration.sql.
+-- Kalau database sudah berisi data, pakai sql/migration.sql.
 
 DROP TABLE IF EXISTS recruitment_actions, evidence_skills, evidence, user_skills, career_skills,
                      student_profiles, users, careers, skills CASCADE;
@@ -77,12 +77,15 @@ CREATE TABLE evidence_skills (
 );
 
 -- Keputusan rekrutmen oleh HR: satu baris = satu pengiriman (riwayat bertambah, tidak diubah).
+-- type: shortlist (data lama), interview (HR), offer (HR), reject (HR menolak),
+--       accepted (kandidat menerima tawaran), declined (kandidat menolak tawaran).
 -- CHECK memastikan kolom wajib terisi sesuai jenisnya.
 CREATE TABLE recruitment_actions (
     id           SERIAL PRIMARY KEY,
     hr_id        INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     candidate_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    type         VARCHAR(10) NOT NULL CHECK (type IN ('shortlist', 'interview', 'offer')),
+    type         VARCHAR(10) NOT NULL
+                 CHECK (type IN ('shortlist', 'interview', 'offer', 'reject', 'accepted', 'declined')),
     job_title    VARCHAR(150),
     interview_at TIMESTAMP,
     mode         VARCHAR(7) CHECK (mode IN ('online', 'offline')),
@@ -94,6 +97,8 @@ CREATE TABLE recruitment_actions (
     CONSTRAINT ra_offer_chk CHECK (type <> 'offer' OR job_title IS NOT NULL)
 );
 CREATE INDEX ra_candidate_idx ON recruitment_actions (candidate_id, hr_id);
+-- Satu jenis keputusan hanya boleh dikirim sekali per kandidat per HR.
+CREATE UNIQUE INDEX ra_hr_candidate_type_uk ON recruitment_actions (hr_id, candidate_id, type);
 
 -- ---------- Data awal ----------
 INSERT INTO skills (name) VALUES
@@ -123,19 +128,41 @@ ON CONFLICT DO NOTHING;
 INSERT INTO users (name, email, password_hash, role) VALUES
  ('Demo Mahasiswa', 'demo@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
  ('Demo HR',        'hr@skillbridge.id',    encode(sha256('demo123'::bytea), 'hex'), 'hr'),
- ('Demo Admin',     'admin@skillbridge.id', encode(sha256('demo123'::bytea), 'hex'), 'admin'),
- ('Sari Wulandari', 'sari@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
- ('Budi Santoso',   'budi@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student')
+ ('Demo Admin',     'admin@skillbridge.id', encode(sha256('demo123'::bytea), 'hex'), 'admin')
 ON CONFLICT (email) DO NOTHING;
 
--- Dua kandidat contoh untuk demo HR: Sari publik, Budi privat (tidak boleh terlihat HR)
+-- ---------- Kandidat contoh (semua profil publik, password demo123) ----------
+-- Belum ada baris recruitment_actions: riwayat keputusan kosong untuk semua kandidat.
+INSERT INTO users (name, email, password_hash, role) VALUES
+ ('Sari Wulandari',   'sari@skillbridge.id',   encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Budi Santoso',     'budi@skillbridge.id',   encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Andi Pratama',     'andi@skillbridge.id',   encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Maya Kusuma',      'maya@skillbridge.id',   encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Rizky Hidayat',    'rizky@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Nadia Salsabila',  'nadia@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Fajar Nugroho',    'fajar@skillbridge.id',  encode(sha256('demo123'::bytea), 'hex'), 'student'),
+ ('Dewi Anggraini',   'dewi@skillbridge.id',   encode(sha256('demo123'::bytea), 'hex'), 'student')
+ON CONFLICT (email) DO NOTHING;
+
 INSERT INTO student_profiles (user_id, campus, major, semester, city, bio, is_public)
-SELECT u.id, v.campus, v.major, v.sem, v.city, v.bio, v.pub FROM (VALUES
- ('sari@skillbridge.id', 'Politeknik Negeri Malang', 'Teknik Informatika', 5::smallint, 'Malang',
-  'Tertarik pada pengembangan backend dan basis data.', true),
- ('budi@skillbridge.id', 'Universitas Brawijaya', 'Sistem Informasi', 3::smallint, 'Surabaya',
-  'Sedang belajar web dasar.', false)
-) AS v(email, campus, major, sem, city, bio, pub)
+SELECT u.id, v.campus, v.major, v.sem, v.city, v.bio, true FROM (VALUES
+ ('sari@skillbridge.id',  'Politeknik Negeri Malang',     'Teknik Informatika',  5::smallint, 'Malang',
+  'Tertarik pada pengembangan backend dan basis data.'),
+ ('budi@skillbridge.id',  'Universitas Brawijaya',        'Sistem Informasi',    3::smallint, 'Surabaya',
+  'Sedang belajar web dasar.'),
+ ('andi@skillbridge.id',  'Universitas Indonesia',        'Ilmu Komputer',       6::smallint, 'Depok',
+  'Fokus backend Java dan perancangan REST API.'),
+ ('maya@skillbridge.id',  'Institut Teknologi Bandung',   'Teknik Informatika',  4::smallint, 'Bandung',
+  'Suka membangun antarmuka web yang rapi dan responsif.'),
+ ('rizky@skillbridge.id', 'Universitas Gadjah Mada',      'Sistem Informasi',    7::smallint, 'Yogyakarta',
+  'Terbiasa mengerjakan aplikasi Laravel dan query SQL.'),
+ ('nadia@skillbridge.id', 'Universitas Airlangga',        'Sistem Informasi',    5::smallint, 'Surabaya',
+  'Tertarik pada desain antarmuka dan riset pengguna.'),
+ ('fajar@skillbridge.id', 'Politeknik Negeri Jakarta',    'Teknik Komputer',     3::smallint, 'Jakarta',
+  'Belajar JavaScript dan dasar pengembangan frontend.'),
+ ('dewi@skillbridge.id',  'Universitas Diponegoro',       'Teknik Informatika',  8::smallint, 'Semarang',
+  'Pengalaman magang backend dan optimasi basis data.')
+) AS v(email, campus, major, sem, city, bio)
 JOIN users u ON u.email = v.email
 ON CONFLICT (user_id) DO NOTHING;
 
@@ -143,8 +170,17 @@ INSERT INTO user_skills (user_id, skill_id, status)
 SELECT u.id, s.id, 'confirmed' FROM (VALUES
  ('sari@skillbridge.id','Java'), ('sari@skillbridge.id','SQL'),
  ('sari@skillbridge.id','PostgreSQL'), ('sari@skillbridge.id','Git'),
- ('budi@skillbridge.id','HTML'), ('budi@skillbridge.id','CSS')
+ ('budi@skillbridge.id','HTML'), ('budi@skillbridge.id','CSS'),
+ ('andi@skillbridge.id','Java'), ('andi@skillbridge.id','REST API'), ('andi@skillbridge.id','PostgreSQL'), ('andi@skillbridge.id','Git'),
+ ('maya@skillbridge.id','HTML'), ('maya@skillbridge.id','CSS'), ('maya@skillbridge.id','JavaScript'), ('maya@skillbridge.id','Figma'),
+ ('rizky@skillbridge.id','PHP'), ('rizky@skillbridge.id','Laravel'), ('rizky@skillbridge.id','SQL'), ('rizky@skillbridge.id','Git'),
+ ('nadia@skillbridge.id','Figma'), ('nadia@skillbridge.id','CSS'), ('nadia@skillbridge.id','Problem Solving'),
+ ('fajar@skillbridge.id','JavaScript'), ('fajar@skillbridge.id','HTML'), ('fajar@skillbridge.id','Git'),
+ ('dewi@skillbridge.id','Java'), ('dewi@skillbridge.id','PostgreSQL'), ('dewi@skillbridge.id','SQL'),
+ ('dewi@skillbridge.id','REST API'), ('dewi@skillbridge.id','Problem Solving')
 ) AS v(email, skill)
 JOIN users  u ON u.email = v.email
 JOIN skills s ON s.name  = v.skill
 ON CONFLICT DO NOTHING;
+
+-- Tidak ada INSERT ke recruitment_actions: semua kandidat mulai tanpa keputusan.

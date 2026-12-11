@@ -4,11 +4,19 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+/**
+ * Utilitas koneksi database PostgreSQL via JDBC dan penyimpanan sesi pengguna aktif.
+ * Kredensial database dibaca dari environment variable agar tidak tertanam di kode.
+ */
 public class Db {
-    // Sesi pengguna (tanpa form login: memakai akun demo)
+    // Sesi pengguna aktif yang diisi setelah login berhasil (atau lewat akun demo)
     public static int userId;
     public static String userName;
 
+    /**
+     * Membuka koneksi baru ke database menggunakan kredensial dari environment variable:
+     * SKILLBRIDGE_DB_URL, SKILLBRIDGE_DB_USER, dan SKILLBRIDGE_DB_PASSWORD.
+     */
     public static Connection get() throws SQLException {
         return DriverManager.getConnection(
                 requiredEnv("SKILLBRIDGE_DB_URL"),
@@ -16,6 +24,7 @@ public class Db {
                 requiredEnv("SKILLBRIDGE_DB_PASSWORD"));
     }
 
+    /** Membaca environment variable wajib; melempar SQLException jika belum diatur atau kosong. */
     private static String requiredEnv(String name) throws SQLException {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) {
@@ -24,6 +33,10 @@ public class Db {
         return value;
     }
 
+    /**
+     * Mengisi sesi pengguna dengan akun demo (tanpa melalui form login),
+     * berguna untuk pengujian cepat form mahasiswa.
+     */
     public static void useDemoUser() throws SQLException {
         try (Connection c = get();
              PreparedStatement ps = c.prepareStatement("SELECT id, name FROM users WHERE email = ?")) {
@@ -37,7 +50,10 @@ public class Db {
     }
 }
 
-// Item untuk JComboBox: simpan id, tampilkan label
+/**
+ * Item sederhana untuk JComboBox: menyimpan ID database di balik layar,
+ * sementara yang ditampilkan ke pengguna adalah teks label-nya.
+ */
 record Item(int id, String label) {
     @Override
     public String toString() {
