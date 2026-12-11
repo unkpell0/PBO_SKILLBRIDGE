@@ -1,4 +1,4 @@
-package src.main.java;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;

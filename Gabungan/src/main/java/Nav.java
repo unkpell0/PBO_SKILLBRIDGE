@@ -1,4 +1,4 @@
-package src.main.java;
+
 import javax.swing.JFrame;
 
 /** Satu tempat untuk pindah antar form: buka form tujuan, tutup form asal.
