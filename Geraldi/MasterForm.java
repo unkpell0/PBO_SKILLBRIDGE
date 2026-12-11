@@ -179,6 +179,7 @@ public class MasterForm extends JFrame {
     /** Menambahkan skill baru ke tabel skills setelah validasi nama. */
     private void addSkill() {
         String name = cleanName(skillName.getText());
+        // Validasi: nama wajib diisi & maksimal 100 karakter
         if (!validName(name)) return;
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement("INSERT INTO skills (name) VALUES (?)")) {
             ps.setString(1, name);
@@ -194,11 +195,13 @@ public class MasterForm extends JFrame {
     /** Mengubah nama skill yang sedang dipilih pada tabel. */
     private void renameSkill() {
         int row = skillTable.getSelectedRow();
+        // Validasi: pastikan ada baris skill yang dipilih sebelum mengubah
         if (row < 0) {
             warn("Pilih skill yang ingin diubah dulu.");
             return;
         }
         String name = cleanName(skillName.getText());
+        // Validasi: nama baru tidak boleh kosong atau melebihi 100 karakter
         if (!validName(name)) return;
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement("UPDATE skills SET name = ? WHERE id = ?")) {
             ps.setString(1, name);
@@ -214,6 +217,7 @@ public class MasterForm extends JFrame {
     /** Menghapus skill terpilih jika belum dipakai oleh mahasiswa mana pun. */
     private void deleteSkill() {
         int row = skillTable.getSelectedRow();
+        // Validasi: pastikan ada baris skill yang dipilih
         if (row < 0) {
             warn("Pilih skill yang ingin dihapus dulu.");
             return;
@@ -223,6 +227,7 @@ public class MasterForm extends JFrame {
         int students = (int) skillModel.getValueAt(row, 2);
         int careers = (int) skillModel.getValueAt(row, 3);
 
+        // Validasi integritas data: cegah penghapusan jika skill sudah dipakai mahasiswa
         if (students > 0) {
             warn("Skill \"" + name + "\" dimiliki " + students + " mahasiswa, jadi tidak bisa dihapus.\n"
                     + "Menghapusnya akan menghilangkan skill dan bukti mereka.");
@@ -295,6 +300,7 @@ public class MasterForm extends JFrame {
     private void addCareer() {
         String name = cleanName(careerName.getText());
         String desc = careerDesc.getText().trim();
+        // Validasi: nama karier wajib (<= 100 karakter) dan deskripsi opsional (<= 500 karakter)
         if (!validName(name) || !validDesc(desc)) return;
         try (Connection c = Db.get();
              PreparedStatement ps = c.prepareStatement("INSERT INTO careers (name, description) VALUES (?, ?)")) {
@@ -313,12 +319,14 @@ public class MasterForm extends JFrame {
     /** Memperbarui nama dan deskripsi karier yang dipilih pada tabel. */
     private void updateCareer() {
         int row = careerTable.getSelectedRow();
+        // Validasi: pastikan ada baris karier yang dipilih sebelum memperbarui
         if (row < 0) {
             warn("Pilih karier yang ingin diubah dulu.");
             return;
         }
         String name = cleanName(careerName.getText());
         String desc = careerDesc.getText().trim();
+        // Validasi nama dan panjang deskripsi sebelum mengirim UPDATE ke database
         if (!validName(name) || !validDesc(desc)) return;
         try (Connection c = Db.get();
              PreparedStatement ps = c.prepareStatement("UPDATE careers SET name = ?, description = ? WHERE id = ?")) {
@@ -336,6 +344,7 @@ public class MasterForm extends JFrame {
     /** Menghapus karier terpilih setelah konfirmasi (pemetaan skill wajib ikut terhapus). */
     private void deleteCareer() {
         int row = careerTable.getSelectedRow();
+        // Validasi: pastikan ada baris karier yang dipilih
         if (row < 0) {
             warn("Pilih karier yang ingin dihapus dulu.");
             return;
@@ -472,6 +481,7 @@ public class MasterForm extends JFrame {
         };
     }
 
+    /** Menyusun deretan tombol aksi secara horizontal rata kiri dengan jarak seragam. */
     private static JPanel buttonRow(JButton... buttons) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));   // rata kiri dengan kolom input
         p.setOpaque(false);
@@ -496,6 +506,7 @@ public class MasterForm extends JFrame {
         return true;
     }
 
+    /** Memastikan deskripsi tidak melebihi batas 500 karakter (boleh kosong). */
     private boolean validDesc(String desc) {
         if (desc.length() > 500) {
             warn("Deskripsi maksimal 500 karakter (sekarang " + desc.length() + ").");
@@ -504,20 +515,23 @@ public class MasterForm extends JFrame {
         return true;
     }
 
+    /** Menampilkan dialog konfirmasi Ya/Tidak sebelum penghapusan data. */
     private boolean confirm(String msg) {
         return JOptionPane.showConfirmDialog(this, msg, "Konfirmasi hapus",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
+    /** Menampilkan dialog peringatan validasi ke pengguna. */
     private void warn(String msg) {
         JOptionPane.showMessageDialog(this, msg, "Perhatian", JOptionPane.WARNING_MESSAGE);
     }
 
+    /** Menampilkan dialog error teknis (misalnya kegagalan koneksi atau query database). */
     private void error(Exception ex) {
         JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
     }
 
-    // 23505 = pelanggaran UNIQUE
+    /** Menangani error SQL: tampilkan pesan duplikat khusus untuk pelanggaran UNIQUE (kode 23505). */
     private void dbError(SQLException ex, String duplicateMessage) {
         if ("23505".equals(ex.getSQLState())) warn(duplicateMessage);
         else error(ex);
