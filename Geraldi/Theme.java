@@ -47,6 +47,7 @@ public final class Theme {
     }
 
     // ---------- Teks ----------
+    /** Label kategori kecil huruf kapital berwarna aksen gelap. */
     public static JLabel tag(String text) {
         JLabel l = new JLabel(text.toUpperCase());
         l.setFont(BASE.deriveFont(Font.BOLD, 11f));
@@ -54,6 +55,7 @@ public final class Theme {
         return l;
     }
 
+    /** Judul utama halaman/kartu berukuran besar dan tebal. */
     public static JLabel title(String text) {
         JLabel l = new JLabel(text);
         l.setFont(BASE.deriveFont(Font.BOLD, 22f));
@@ -61,6 +63,7 @@ public final class Theme {
         return l;
     }
 
+    /** Subjudul atau teks penjelasan berwarna abu-abu redup. */
     public static JLabel subtitle(String text) {
         JLabel l = new JLabel(text);
         l.setForeground(MUTED);
@@ -68,10 +71,12 @@ public final class Theme {
     }
 
     // ---------- Kontainer ----------
+    /** Membuat panel kartu putih dengan garis tepi tipis dan padding seragam. */
     public static JPanel card() {
         return card(SURFACE);
     }
 
+    /** Membuat panel kartu dengan warna latar kustom. */
     public static JPanel card(Color bg) {
         JPanel p = new JPanel(new BorderLayout(0, 10));
         p.setBackground(bg);
@@ -81,6 +86,7 @@ public final class Theme {
         return p;
     }
 
+    /** Banner informasi berwarna biru lembut untuk petunjuk singkat di atas form. */
     public static JPanel banner(String text) {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(BLUE_TINT);
@@ -93,6 +99,7 @@ public final class Theme {
         return p;
     }
 
+    /** Membungkus komponen dengan JScrollPane bergaris tepi standar dan latar viewport tertentu. */
     public static JScrollPane scroll(Component c, Color viewportBg) {
         JScrollPane s = new JScrollPane(c);
         s.setBorder(BorderFactory.createLineBorder(BORDER));
@@ -163,6 +170,7 @@ public final class Theme {
         return bar;
     }
 
+    /** Item menu navigasi di topBar; ditandai latar biru lembut jika sedang aktif. */
     private static JLabel chip(String text, boolean active) {
         JLabel l = new JLabel(text);
         l.setFont(active ? BOLD : BASE);
@@ -174,6 +182,7 @@ public final class Theme {
     }
 
     // ---------- Input, label bidang, dan tab ----------
+    /** Menerapkan gaya standar (latar, warna teks, kursor, dan padding) pada komponen input teks. */
     public static void input(javax.swing.text.JTextComponent c) {
         c.setBackground(SURFACE);
         c.setForeground(INK);
@@ -192,6 +201,7 @@ public final class Theme {
         return p;
     }
 
+    /** Membuat tombol tab yang dapat diklik; status aktif diatur melalui {@link #setTabActive}. */
     public static JLabel tab(String text) {
         JLabel l = new JLabel(text, SwingConstants.CENTER);
         l.setOpaque(true);
@@ -201,6 +211,7 @@ public final class Theme {
         return l;
     }
 
+    /** Mengubah tampilan tab antara keadaan aktif (sorotan biru) dan tidak aktif. */
     public static void setTabActive(JLabel l, boolean active) {
         l.setBackground(active ? BLUE_TINT : BG);
         l.setForeground(active ? PRIMARY : MUTED);
@@ -222,14 +233,17 @@ public final class Theme {
     }
 
     // ---------- Tombol ----------
+    /** Tombol aksi utama berwarna biru primer. */
     public static JButton primary(String text) {
         return new RoundedButton(text, PRIMARY, PRIMARY.darker(), Color.WHITE, false);
     }
 
+    /** Tombol CTA (Call-to-Action) berwarna aksen merah muda. */
     public static JButton accent(String text) {
         return new RoundedButton(text, ACCENT, ACCENT_DARK, Color.WHITE, false);
     }
 
+    /** Tombol sekunder bergaris tepi tipis tanpa isi warna mencolok. */
     public static JButton ghost(String text) {
         return new RoundedButton(text, SURFACE, BLUE_TINT, INK, true);
     }
@@ -240,6 +254,7 @@ public final class Theme {
         return new ChoiceToggle(text);
     }
 
+    /** Tombol toggle kustom berbentuk kartu membulat sebagai pengganti JRadioButton standar. */
     private static class ChoiceToggle extends JToggleButton {
         private boolean over;
 
@@ -300,6 +315,7 @@ public final class Theme {
         }
     }
 
+    /** Tombol JButton kustom dengan sudut membulat (rounded) dan efek hover. */
     private static class RoundedButton extends JButton {
         private final Color base, hover;
         private final boolean outlined;
@@ -349,12 +365,14 @@ public final class Theme {
     }
 
     // ---------- Input & tabel ----------
+    /** Menerapkan gaya standar pada JComboBox. */
     public static void combo(JComboBox<?> c) {
         c.setBackground(SURFACE);
         c.setForeground(INK);
         c.setPreferredSize(new Dimension(220, 32));
     }
 
+    /** Mengatur gaya JTable: tinggi baris, garis horizontal, padding sel, dan tampilan header. */
     public static void table(JTable t) {
         t.setRowHeight(30);
         t.setShowVerticalLines(false);

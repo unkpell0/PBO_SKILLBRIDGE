@@ -40,8 +40,10 @@ public class MasterForm extends JFrame {
     };
     private final JTable mapTable = new JTable(mapModel);
     private final JLabel mapCount = Theme.subtitle(" ");
+    // Penanda agar listener combo/tabel tidak memicu query ulang saat data sedang diisi secara programatik
     private boolean updating;
 
+    /** Membangun antarmuka MasterForm dengan 3 tab: Skill, Karier, dan Pemetaan. */
     public MasterForm() {
         super("SkillBridge - Master Karier & Skill");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -50,6 +52,7 @@ public class MasterForm extends JFrame {
         getContentPane().setBackground(Theme.BG);
 
         for (JTable t : new JTable[]{skillTable, careerTable, mapTable}) Theme.table(t);
+        // Sembunyikan kolom teknis (id & deskripsi panjang) dari tampilan tabel, namun tetap simpan di model
         skillTable.removeColumn(skillTable.getColumn("id"));
         careerTable.removeColumn(careerTable.getColumn("id"));
         careerTable.removeColumn(careerTable.getColumn("Deskripsi"));
@@ -118,6 +121,7 @@ public class MasterForm extends JFrame {
         showTab(0);
     }
 
+    /** Mengaktifkan tab sesuai indeks (0=Skill, 1=Karier, 2=Pemetaan) dan memuat ulang datanya dari DB. */
     private void showTab(int idx) {
         cards.show(host, KEYS[idx]);
         for (int i = 0; i < tabs.length; i++) Theme.setTabActive(tabs[i], i == idx);
@@ -134,6 +138,7 @@ public class MasterForm extends JFrame {
     // =====================================================================
     // Tab Skill
     // =====================================================================
+    /** Menyusun panel CRUD daftar skill. */
     private JPanel buildSkillPanel() {
         JButton add = Theme.primary("Tambah");
         add.addActionListener(e -> addSkill());
@@ -155,6 +160,7 @@ public class MasterForm extends JFrame {
         return card;
     }
 
+    /** Memuat seluruh skill beserta jumlah pemakaiannya oleh mahasiswa dan karier. */
     private void loadSkills() {
         skillModel.setRowCount(0);
         String sql = "SELECT s.id, s.name, "
@@ -170,6 +176,7 @@ public class MasterForm extends JFrame {
         }
     }
 
+    /** Menambahkan skill baru ke tabel skills setelah validasi nama. */
     private void addSkill() {
         String name = cleanName(skillName.getText());
         if (!validName(name)) return;
@@ -184,6 +191,7 @@ public class MasterForm extends JFrame {
         loadSkills();
     }
 
+    /** Mengubah nama skill yang sedang dipilih pada tabel. */
     private void renameSkill() {
         int row = skillTable.getSelectedRow();
         if (row < 0) {
@@ -203,6 +211,7 @@ public class MasterForm extends JFrame {
         loadSkills();
     }
 
+    /** Menghapus skill terpilih jika belum dipakai oleh mahasiswa mana pun. */
     private void deleteSkill() {
         int row = skillTable.getSelectedRow();
         if (row < 0) {
@@ -239,6 +248,7 @@ public class MasterForm extends JFrame {
     // =====================================================================
     // Tab Karier
     // =====================================================================
+    /** Menyusun panel CRUD daftar karier beserta deskripsinya. */
     private JPanel buildCareerPanel() {
         JButton add = Theme.primary("Tambah");
         add.addActionListener(e -> addCareer());
@@ -265,6 +275,7 @@ public class MasterForm extends JFrame {
         return card;
     }
 
+    /** Memuat daftar karier beserta jumlah skill wajib dan jumlah mahasiswa peminatnya. */
     private void loadCareers() {
         careerModel.setRowCount(0);
         String sql = "SELECT c.id, c.name, "
@@ -280,6 +291,7 @@ public class MasterForm extends JFrame {
         }
     }
 
+    /** Menambahkan karier baru ke tabel careers. */
     private void addCareer() {
         String name = cleanName(careerName.getText());
         String desc = careerDesc.getText().trim();
@@ -298,6 +310,7 @@ public class MasterForm extends JFrame {
         loadCareers();
     }
 
+    /** Memperbarui nama dan deskripsi karier yang dipilih pada tabel. */
     private void updateCareer() {
         int row = careerTable.getSelectedRow();
         if (row < 0) {
@@ -320,6 +333,7 @@ public class MasterForm extends JFrame {
         loadCareers();
     }
 
+    /** Menghapus karier terpilih setelah konfirmasi (pemetaan skill wajib ikut terhapus). */
     private void deleteCareer() {
         int row = careerTable.getSelectedRow();
         if (row < 0) {
@@ -351,6 +365,7 @@ public class MasterForm extends JFrame {
     // =====================================================================
     // Tab Pemetaan
     // =====================================================================
+    /** Menyusun panel pemetaan skill wajib per karier menggunakan checkbox interaktif. */
     private JPanel buildMapPanel() {
         careerBox.addActionListener(e -> {
             if (!updating) loadMapping();
@@ -369,6 +384,7 @@ public class MasterForm extends JFrame {
         return card;
     }
 
+    /** Mengisi dropdown pilihan karier dan mempertahankan pilihan sebelumnya jika masih ada. */
     private void loadCareerOptions() {
         Item previous = (Item) careerBox.getSelectedItem();
         updating = true;
@@ -386,6 +402,7 @@ public class MasterForm extends JFrame {
         updating = false;
     }
 
+    /** Memuat daftar semua skill beserta status centang (wajib/tidak) untuk karier terpilih. */
     private void loadMapping() {
         updating = true;
         mapModel.setRowCount(0);
@@ -428,6 +445,7 @@ public class MasterForm extends JFrame {
         updateMapCount();
     }
 
+    /** Menghitung dan menampilkan jumlah skill wajib yang tercentang untuk karier terpilih. */
     private void updateMapCount() {
         Item career = (Item) careerBox.getSelectedItem();
         if (career == null) {
@@ -444,6 +462,7 @@ public class MasterForm extends JFrame {
     // =====================================================================
     // Helper
     // =====================================================================
+    /** Membuat DefaultTableModel read-only agar sel tabel tidak bisa diedit langsung. */
     private static DefaultTableModel readOnly(String... cols) {
         return new DefaultTableModel(cols, 0) {
             @Override
@@ -463,10 +482,12 @@ public class MasterForm extends JFrame {
         return p;
     }
 
+    /** Merapikan spasi berlebih pada input nama (trim + gabung spasi ganda). */
     private static String cleanName(String s) {
         return s.trim().replaceAll("\\s+", " ");
     }
 
+    /** Memastikan nama tidak kosong dan panjangnya maksimal 100 karakter. */
     private boolean validName(String name) {
         if (name.isEmpty() || name.length() > 100) {
             warn("Nama wajib diisi (maksimal 100 karakter).");

@@ -5,25 +5,32 @@ import java.awt.event.MouseEvent;
 import java.sql.*;
 import java.util.regex.Pattern;
 
+/**
+ * Form 1 (Autentikasi): halaman Masuk dan Daftar akun baru untuk Mahasiswa maupun Mitra HR.
+ * Menggunakan CardLayout agar tab Masuk dan Daftar berganti di jendela yang sama.
+ */
 public class AuthForm extends JFrame {
+    // Pola validasi format email sederhana (harus mengandung @ dan domain)
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
+    // Komponen pengatur perpindahan tab Masuk / Daftar
     private final CardLayout cards = new CardLayout();
     private final JPanel host = new JPanel(cards);
     private final JLabel loginTab = Theme.tab("Masuk");
     private final JLabel registerTab = Theme.tab("Daftar");
 
-    // Masuk
+    // Field form Masuk
     private final JTextField loginEmail = new JTextField();
     private final JPasswordField loginPass = new JPasswordField();
 
-    // Daftar
+    // Field form Daftar
     private final JTextField regName = new JTextField();
     private final JTextField regEmail = new JTextField();
     private final JPasswordField regPass = new JPasswordField();
     private final JPasswordField regConfirm = new JPasswordField();
     private final JComboBox<String> roleBox = new JComboBox<>(new String[]{"Mahasiswa", "Mitra HR"});
 
+    /** Membangun antarmuka AuthForm (panel branding di kiri, tab Masuk/Daftar di kanan). */
     public AuthForm() {
         super("SkillBridge - Masuk");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -75,6 +82,7 @@ public class AuthForm extends JFrame {
     }
 
     // ---------- Panel kiri (gelap) ----------
+    /** Membangun panel branding berwarna gelap di sisi kiri jendela. */
     private JPanel buildBrandPanel() {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
@@ -108,6 +116,7 @@ public class AuthForm extends JFrame {
     }
 
     // ---------- Form Masuk ----------
+    /** Membangun kartu form Masuk; menekan Enter di kolom password langsung memicu login. */
     private JPanel buildLogin() {
         JButton btn = Theme.accent("Masuk");
         btn.addActionListener(e -> doLogin());
@@ -124,6 +133,7 @@ public class AuthForm extends JFrame {
     }
 
     // ---------- Form Daftar ----------
+    /** Membangun kartu form Daftar untuk membuat akun Mahasiswa atau Mitra HR baru. */
     private JPanel buildRegister() {
         JButton btn = Theme.accent("Buat Akun");
         btn.addActionListener(e -> doRegister());
@@ -164,6 +174,7 @@ public class AuthForm extends JFrame {
         return p;
     }
 
+    /** Mengganti tampilan antara tab Masuk (true) dan Daftar (false) serta memperbarui judul jendela. */
     private void showTab(boolean login) {
         cards.show(host, login ? "login" : "register");
         Theme.setTabActive(loginTab, login);
@@ -172,6 +183,7 @@ public class AuthForm extends JFrame {
     }
 
     // ---------- Aksi ----------
+    /** Memvalidasi input login, mencocokkan hash password di database, lalu mengarahkan ke dashboard sesuai peran. */
     private void doLogin() {
         String email = loginEmail.getText().trim().toLowerCase();
         String pass = new String(loginPass.getPassword());
@@ -210,6 +222,7 @@ public class AuthForm extends JFrame {
         }
     }
 
+    /** Memvalidasi input pendaftaran, menyimpan pengguna baru ke tabel users, lalu kembali ke tab Masuk. */
     private void doRegister() {
         String name = regName.getText().trim();
         String email = regEmail.getText().trim().toLowerCase();
@@ -257,10 +270,12 @@ public class AuthForm extends JFrame {
         showTab(true);
     }
 
+    /** Menampilkan dialog peringatan validasi ke pengguna. */
     private void warn(String msg) {
         JOptionPane.showMessageDialog(this, msg, "Perhatian", JOptionPane.WARNING_MESSAGE);
     }
 
+    /** Menampilkan dialog error teknis (misalnya kegagalan koneksi database). */
     private void error(Exception ex) {
         JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
     }

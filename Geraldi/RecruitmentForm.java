@@ -73,6 +73,7 @@ public class RecruitmentForm extends JFrame {
     };
     private final JTable histTable = new JTable(histModel);
 
+    /** Membangun antarmuka RecruitmentForm (daftar kandidat publik di kiri, form keputusan & riwayat di kanan). */
     public RecruitmentForm() {
         super("SkillBridge - Keputusan & Undangan Rekrutmen");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -270,6 +271,7 @@ public class RecruitmentForm extends JFrame {
     }
 
     // ---------- Kandidat ----------
+    /** Menyaring baris tabel kandidat secara real-time berdasarkan teks pencarian (nama, kampus, prodi). */
     private void applyFilter() {
         String t = filterField.getText().trim();
         sorter.setRowFilter(t.isEmpty() ? null : RowFilter.regexFilter("(?i)" + Pattern.quote(t), 1, 2, 3));
@@ -293,12 +295,14 @@ public class RecruitmentForm extends JFrame {
         loadHistory();
     }
 
+    /** Mengembalikan ID kandidat yang sedang dipilih di tabel (mengonversi indeks tampilan ke model karena ada sorter). */
     private Integer selectedCandidate() {
         int r = candTable.getSelectedRow();
         if (r < 0) return null;
         return (Integer) candModel.getValueAt(candTable.convertRowIndexToModel(r), 0);
     }
 
+    /** Memuat daftar skill terkonfirmasi dan bio kandidat terpilih ke panel detail. */
     private void loadDetail() {
         Integer id = selectedCandidate();
         if (id == null) {
@@ -334,6 +338,7 @@ public class RecruitmentForm extends JFrame {
     }
 
     // ---------- Riwayat ----------
+    /** Memuat riwayat keputusan HR ini untuk kandidat terpilih dalam 2 tahap agar keterangan tahap penolakan akurat. */
     private void loadHistory() {
         histModel.setRowCount(0);
         sentTypes.clear();
@@ -464,6 +469,7 @@ public class RecruitmentForm extends JFrame {
         }
     }
 
+    /** Memeriksa apakah ada tombol keputusan yang aktif dan sedang terpilih. */
     private boolean anyEnabledSelected() {
         for (int i = 0; i < TYPES.length; i++) {
             if (decisionRadios[i].isSelected() && decisionRadios[i].isEnabled()) return true;
@@ -488,10 +494,12 @@ public class RecruitmentForm extends JFrame {
         return null;
     }
 
+    /** Mengembalikan true jika jenis keputusan menandai berakhirnya proses rekrutmen. */
     private static boolean isFinal(String type) {
         return "reject".equals(type) || "accepted".equals(type) || "declined".equals(type);
     }
 
+    /** Mengubah kode jenis keputusan (mis. "interview") menjadi label tampilan Indonesia. */
     private static String labelOf(String type) {
         for (int i = 0; i < TYPES.length; i++) {
             if (TYPES[i].equals(type)) return TYPE_LABELS[i];
@@ -507,6 +515,7 @@ public class RecruitmentForm extends JFrame {
         return 0;
     }
 
+    /** Mengonversi kode tipe keputusan dari database ke label riwayat yang mudah dibaca. */
     private static String typeLabel(String type) {
         return switch (type) {
             case "shortlist" -> "Shortlist";
@@ -519,6 +528,7 @@ public class RecruitmentForm extends JFrame {
     }
 
     // ---------- Kirim ----------
+    /** Memvalidasi input form keputusan dan menyimpannya ke database secara atomik (memastikan aturan alur rekrutmen terpenuhi). */
     private void send() {
         Integer candidate = selectedCandidate();
         if (candidate == null) {
@@ -673,10 +683,12 @@ public class RecruitmentForm extends JFrame {
         loadHistory();
     }
 
+    /** Menampilkan dialog peringatan validasi. */
     private void warn(String msg) {
         JOptionPane.showMessageDialog(this, msg, "Perhatian", JOptionPane.WARNING_MESSAGE);
     }
 
+    /** Menampilkan dialog error teknis. */
     private void error(Exception ex) {
         JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
     }
