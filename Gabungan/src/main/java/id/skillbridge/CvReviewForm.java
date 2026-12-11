@@ -1,18 +1,43 @@
 package id.skillbridge;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
-
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.io.File;
 import java.io.IOException;
-import java.sql.*;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableModel;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 public class CvReviewForm extends JFrame {
     private File cvFile;
@@ -54,7 +79,7 @@ public class CvReviewForm extends JFrame {
         JLabel title = Theme.title("Unggah & Review CV");
         JLabel sub = Theme.subtitle("Skill dari CV muncul sebagai kandidat. Kamu yang memutuskan mana yang sah.");
         JPanel banner = Theme.banner("Hasil ekstraksi belum tersimpan. Centang yang benar, tambahkan yang kurang, lalu konfirmasi.");
-        JButton pickBtn = Theme.primary("Pilih CV (PDF)");
+        JButton pickBtn = Theme.primary("Pilih CV (PDF / DOCX)");
         pickBtn.addActionListener(e -> chooseFile());
         JPanel fileRow = new JPanel(new BorderLayout(10, 0));
         fileRow.setOpaque(false);
@@ -139,24 +164,36 @@ public class CvReviewForm extends JFrame {
     // ---------- Pilih & ekstrak ----------
     private void chooseFile() {
         JFileChooser fc = new JFileChooser();
-        fc.setFileFilter(new FileNameExtensionFilter("File PDF", "pdf"));
+        fc.setAcceptAllFileFilterUsed(false);   // tanpa "All Files": hanya PDF dan DOCX
+        FileNameExtensionFilter pdf = new FileNameExtensionFilter("File PDF", "pdf");
+        FileNameExtensionFilter docx = new FileNameExtensionFilter("File DOCX", "docx");
+        fc.addChoosableFileFilter(pdf);
+        fc.addChoosableFileFilter(docx);
+        fc.setFileFilter(pdf);
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        cvFile = fc.getSelectedFile();
+        File picked = fc.getSelectedFile();
+        String lower = picked.getName().toLowerCase();
+        if (!lower.endsWith(".pdf") && !lower.endsWith(".docx")) {   // nama bisa diketik manual
+            JOptionPane.showMessageDialog(this, "Format file harus PDF atau DOCX.",
+                    "Format tidak didukung", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        cvFile = picked;
         fileLabel.setText(cvFile.getName());
         extract();
     }
 
     private void extract() {
         String text;
-        try (PDDocument doc = PDDocument.load(cvFile)) {   // PDFBox 2.x
-            text = new PDFTextStripper().getText(doc);
+        try {
+            text = readText(cvFile);
         } catch (IOException ex) {
             error(ex);
             return;
         }
         if (text.isBlank()) {
             JOptionPane.showMessageDialog(this,
-                    "PDF tidak memiliki teks yang bisa dibaca (kemungkinan hasil scan).",
+                    "File tidak memiliki teks yang bisa dibaca (PDF hasil scan tidak didukung).",
                     "Ekstraksi gagal", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -178,6 +215,29 @@ public class CvReviewForm extends JFrame {
         }
         if (model.getRowCount() == 0) {
             JOptionPane.showMessageDialog(this, "Tidak ada skill dari katalog yang ditemukan di CV ini.");
+        }
+    }
+
+    /** Ambil teks dari PDF (PDFBox) atau DOCX (membaca word/document.xml di dalam zip). */
+    private static String readText(File f) throws IOException {
+        if (f.getName().toLowerCase().endsWith(".docx")) return readDocx(f);
+        try (PDDocument doc = PDDocument.load(f)) {   // PDFBox 2.x
+            return new PDFTextStripper().getText(doc);
+        }
+    }
+
+    static String readDocx(File f) throws IOException {
+        try (ZipFile zip = new ZipFile(f)) {
+            ZipEntry entry = zip.getEntry("word/document.xml");
+            if (entry == null) throw new IOException("Bukan file DOCX yang valid.");
+            String xml = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
+            xml = xml.replaceAll("</w:p>|<w:br\\s*/>|<w:cr\\s*/>", "\n")
+                    .replaceAll("<w:tab\\s*/>", "\t")
+                    .replaceAll("<[^>]+>", "");
+            return xml.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                    .replace("&apos;", "'").replace("&amp;", "&");
+        } catch (java.util.zip.ZipException ex) {
+            throw new IOException("Bukan file DOCX yang valid.", ex);
         }
     }
 

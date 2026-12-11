@@ -13,9 +13,9 @@ import java.util.Properties;
  *  Sumber, berurutan: (1) environment variable, (2) file db.local.properties (tidak di-commit).
  *  Kunci yang dibaca: SKILLBRIDGE_DB_URL, SKILLBRIDGE_DB_USER, SKILLBRIDGE_DB_PASSWORD. */
 public final class Db {
-    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/pbo_skillbridge";
+    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/skillbridge";
     private static final String DEFAULT_USER = "postgres";
-    private static final String DEFAULT_PASS = "1234";
+    private static final String DEFAULT_PASS = "password";
 
     public static int userId;
     public static String userName;
